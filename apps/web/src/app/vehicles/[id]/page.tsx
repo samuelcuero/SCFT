@@ -1,4 +1,4 @@
-'import Link from \'next/link\';'
+import Link from 'next/link';
 import { fetchVehicle, fetchLatestTelemetry } from '@/lib/api';
 import { Truck, MapPin, Gauge, Battery, ArrowLeft } from 'lucide-react';
 
