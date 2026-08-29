@@ -1,0 +1,42 @@
+erDiagram
+    planes_mantenimiento {
+        bigint id PK
+        bigint vehiculo_id FK
+        varchar nombre_tarea
+        numeric intervalo_km
+        int intervalo_dias
+        smallint umbral_alerta_pct
+        boolean activo
+        timestamptz creado_en
+        timestamptz actualizado_en
+    }
+
+    mantenimientos {
+        bigint id PK
+        bigint plan_id FK
+        bigint vehiculo_id FK
+        timestamptz realizado_en
+        numeric km_al_momento
+        varchar tipo
+        text observaciones
+        bigint registrado_por FK
+        timestamptz creado_en
+    }
+
+    alertas {
+        bigint id PK
+        varchar tipo
+        varchar entidad_tipo
+        bigint entidad_id
+        varchar estado
+        varchar clave_dedupe
+        timestamptz generada_en
+        timestamptz atendida_en
+        bigint atendida_por FK
+        timestamptz creado_en
+    }
+
+    vehiculos ||--o{ planes_mantenimiento : "programa"
+    planes_mantenimiento ||--o{ mantenimientos : "dispara"
+    vehiculos ||--o{ mantenimientos : "recibe"
+    vehiculos }o--o{ alertas : "referencia"

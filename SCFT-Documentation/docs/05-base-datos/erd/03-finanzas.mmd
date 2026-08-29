@@ -1,0 +1,91 @@
+erDiagram
+    categorias_gasto {
+        bigint id PK
+        varchar nombre UK
+        varchar tipo
+        boolean activo
+        timestamptz creado_en
+    }
+
+    gastos {
+        bigint id PK
+        bigint viaje_id FK
+        bigint categoria_id FK
+        numeric valor
+        date fecha_gasto
+        text descripcion
+        text evidencia_url
+        text evidencia_ref
+        varchar estado
+        boolean activo
+        timestamptz creado_en
+        timestamptz actualizado_en
+        bigint creado_por FK
+    }
+
+    gastos_fijos {
+        bigint id PK
+        bigint vehiculo_id FK
+        bigint categoria_id FK
+        varchar concepto
+        numeric valor_periodo
+        varchar periodicidad
+        date vigente_desde
+        date vigente_hasta
+        boolean activo
+        timestamptz creado_en
+        timestamptz actualizado_en
+        bigint creado_por FK
+    }
+
+    reglas_imputacion {
+        bigint id PK
+        varchar nombre
+        varchar metodo
+        jsonb parametros
+        int version
+        boolean activa
+        timestamptz creado_en
+    }
+
+    imputaciones {
+        bigint id PK
+        bigint gasto_fijo_id FK
+        bigint regla_id FK
+        int regla_version
+        bigint viaje_id FK
+        date periodo
+        numeric monto_imputado
+        jsonb calculo_detalle
+        timestamptz creado_en
+    }
+
+    indicadores_viaje {
+        bigint viaje_id PK
+        numeric costo_total
+        numeric margen_neto
+        numeric margen_pct
+        numeric km_recorridos
+        numeric costo_km
+        numeric ingreso_km
+        timestamptz calculado_en
+        boolean datos_incompletos
+    }
+
+    cierres_financieros {
+        bigint id PK
+        bigint viaje_id FK
+        bigint usuario_id FK
+        varchar accion
+        timestamptz timestamp
+        text justificacion
+        jsonb valores_anteriores
+        jsonb valores_nuevos
+    }
+
+    categorias_gasto ||--o{ gastos : "clasifica"
+    categorias_gasto ||--o{ gastos_fijos : "clasifica"
+    gastos_fijos ||--o{ imputaciones : "se distribuye"
+    reglas_imputacion ||--o{ imputaciones : "aplica"
+    viajes ||--|| indicadores_viaje : "resume"
+    viajes ||--o{ cierres_financieros : "registra"

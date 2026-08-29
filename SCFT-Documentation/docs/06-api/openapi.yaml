@@ -1,0 +1,1278 @@
+openapi: 3.1.0
+info:
+  title: SCTF — Sistema de Control y Telemetría de Flotas API
+  version: 1.1.0-draft
+  description: |
+    Contratos REST del SCTF (Fase 06. API). Actualizado 2026-08-28 con la
+    arquitectura MVP aprobada (ADR-011, DA-004/012 resueltas).
+
+    - Autenticación de usuarios: Bearer token (RF-001, RNF-015).
+    - Autenticación de dispositivos: `X-Device-Key` por dispositivo (RF-103,
+      RNF-068; ADR-005/ADR-011 aprobada) — solo ingesta de telemetría.
+    - Ingesta canónica: `POST /telemetry/positions` (frecuencia nominal 30 s —
+      DA-004; idempotencia RF-102/RN-066).
+    - La ingesta de telemetría es asíncrona: HTTP 202 indica aceptación en cola,
+      no persistencia validada final (RNF-003/007).
+    - Reglas de negocio referenciadas: RN-xxx según SRS v1.1 (RN-001…RN-066).
+servers:
+  - url: https://api.sctf.example.com/v1
+tags:
+  - name: auth
+  - name: usuarios
+  - name: vehiculos
+  - name: conductores
+  - name: finanzas
+  - name: viajes
+  - name: gastos
+  - name: gastos-fijos
+  - name: telemetria
+  - name: monitoreo
+  - name: mantenimiento
+  - name: alertas
+  - name: reportes
+  - name: auditoria
+  - name: configuracion
+  - name: catalogos
+
+paths:
+  /auth/login:
+    post:
+      tags: [auth]
+      summary: Autenticar usuario (RF-001)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, format: password }
+      responses:
+        "200":
+          description: Sesión creada (UC-001)
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Sesion"}
+        "401": {$ref: "#/components/responses/Error401"}
+        "423": {$ref: "#/components/responses/ErrorGenerico"}
+
+  /auth/logout:
+    post:
+      tags: [auth]
+      summary: Cierre de sesión seguro (RF-002)
+      security: [{ bearerAuth: [] }]
+      responses:
+        "204": { description: Sesión revocada }
+
+  /auth/recuperar:
+    post:
+      tags: [auth]
+      summary: Solicitar recuperación de acceso (RF-003)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email }
+      responses:
+        "202": { description: Instrucciones enviadas si el correo existe }
+
+  /usuarios:
+    get:
+      tags: [usuarios]
+      summary: Listar usuarios (RF-004)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - {$ref: "#/components/parameters/Pagina"}
+        - {$ref: "#/components/parameters/Limite"}
+        - name: activo
+          in: query
+          schema: { type: boolean }
+      responses:
+        "200":
+          description: Página de usuarios
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/PaginaUsuarios"}
+    post:
+      tags: [usuarios]
+      summary: Registrar usuario (RF-004)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/UsuarioCrear"}
+      responses:
+        "201":
+          description: Usuario creado
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Usuario"}
+        "409": {$ref: "#/components/responses/Error409"}
+
+  /usuarios/{id}:
+    parameters:
+      - {$ref: "#/components/parameters/Id"}
+    get:
+      tags: [usuarios]
+      summary: Consultar usuario (RF-004)
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Usuario
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Usuario"}
+    patch:
+      tags: [usuarios]
+      summary: Modificar / activar / desactivar (RF-004)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/UsuarioActualizar"}
+      responses:
+        "200":
+          description: Usuario actualizado
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Usuario"}
+
+  /roles:
+    get:
+      tags: [usuarios]
+      summary: Listar roles y permisos (RF-005)
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Catálogo de roles
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: "#/components/schemas/Rol"}
+
+  /vehiculos:
+    get:
+      tags: [vehiculos]
+      summary: Consultar flota (RF-010, RF-014)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: estado
+          in: query
+          schema: {$ref: "#/components/schemas/EstadoVehiculo"}
+      responses:
+        "200":
+          description: Vehículos filtrados
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: "#/components/schemas/Vehiculo"}
+    post:
+      tags: [vehiculos]
+      summary: Registrar vehículo (RF-008; placa única activa RN-007)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/VehiculoCrear"}
+      responses:
+        "201":
+          description: Vehículo creado
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Vehiculo"}
+        "409": {$ref: "#/components/responses/Error409"}
+
+  /vehiculos/{id}/estado:
+    parameters:
+      - {$ref: "#/components/parameters/Id"}
+    post:
+      tags: [vehiculos]
+      summary: Cambiar estado operativo con motivo (RF-012/013, RN-008..RN-011)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [estado]
+              properties:
+                estado: {$ref: "#/components/schemas/EstadoVehiculo"}
+                motivo: { type: string }
+      responses:
+        "200":
+          description: Estado actualizado y auditado
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Vehiculo"}
+        "409":
+          description: Transición inválida (p. ej. EN_RUTA con viaje activo, RN-012)
+
+  /conductores:
+    get:
+      tags: [conductores]
+      summary: Consultar conductores (RF-017)
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Conductores registrados
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: "#/components/schemas/Conductor"}
+    post:
+      tags: [conductores]
+      summary: Registrar conductor (RF-016)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/ConductorCrear"}
+      responses:
+        "201":
+          description: Conductor creado
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Conductor"}
+
+  /viajes:
+    get:
+      tags: [viajes]
+      summary: Consultar viajes con filtros (RF-024)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: vehiculoId
+          in: query
+          schema: { type: integer, format: int64 }
+        - name: conductorId
+          in: query
+          schema: { type: integer, format: int64 }
+        - name: estado
+          in: query
+          schema: {$ref: "#/components/schemas/EstadoViaje"}
+        - {name: desde, in: query, schema: {type: string, format: date}}
+        - {name: hasta, in: query, schema: {type: string, format: date}}
+      responses:
+        "200":
+          description: Viajes que cumplen filtros
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: "#/components/schemas/Viaje"}
+    post:
+      tags: [viajes]
+      summary: Programar viaje (UC-004, RF-019/020)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/ViajeCrear"}
+      responses:
+        "201":
+          description: Viaje PROGRAMADO (valida disponibilidad RN-010..RN-013)
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Viaje"}
+        "409": {$ref: "#/components/responses/Error409"}
+
+  /viajes/{id}/inicio:
+    parameters:
+      - {$ref: "#/components/parameters/Id"}
+    post:
+      tags: [viajes]
+      summary: Iniciar viaje (UC-005, RF-022, RN-019/020)
+      description: |
+        Valida condiciones, marca viaje EN_CURSO, vehículo EN_RUTA,
+        registra km_inicial y deja traza de auditoría.
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Viaje iniciado
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Viaje"}
+        "409": {$ref: "#/components/responses/Error409"}
+
+  /viajes/{id}/finalizar:
+    parameters:
+      - {$ref: "#/components/parameters/Id"}
+    post:
+      tags: [viajes]
+      summary: Finalizar viaje (UC-006, RF-023, RN-021)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kmFinal]
+              properties:
+                kmFinal: { type: number, minimum: 0 }
+                observaciones: { type: string }
+      responses:
+        "200":
+          description: Viaje FINALIZADO; dispara consolidación financiera
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Viaje"}
+
+  /viajes/{id}/cancelar:
+    parameters:
+      - {$ref: "#/components/parameters/Id"}
+    post:
+      tags: [viajes]
+      summary: Cancelar viaje (RF-021, RN-022)
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Viaje CANCELADO
+
+  /viajes/{id}/cerrar-financieramente:
+    parameters:
+      - {$ref: "#/components/parameters/Id"}
+    post:
+      tags: [finanzas]
+      summary: Cerrar financieramente un viaje (UC-006, RF-089, RN-054, ADR-010)
+      description: |
+        Cierre manual y explícito (no automático por tiempo). Requiere que el viaje
+        cumpla las 5 condiciones de RN-054. Registra snapshot de indicadores y
+        kilometraje en `cierres_financieros` y emite evento `finanzas.cierre_financiero`.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/SolicitudCierreFinanciero"}
+      responses:
+        "200":
+          description: Viaje cerrado financieramente (viajes.cierre_financiero = timestamp)
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Viaje"}
+        "409": {$ref: "#/components/responses/Error409"}
+        "422": {$ref: "#/components/responses/Error422"}
+
+  /viajes/{id}/reabrir-financieramente:
+    parameters:
+      - {$ref: "#/components/parameters/Id"}
+    post:
+      tags: [finanzas]
+      summary: Reabrir financieramente un viaje (UC-006, RF-090/091, RN-055/056, ADR-010)
+      description: |
+        Reapertura con ventana ilimitada y autorizacion explicita. Registra la
+        justificacion y campos modificados en `reaperturas_autorizadas`, dispara
+        recalculo de indicadores y emite evento `finanzas.reapertura_autorizada`.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/SolicitudReaperturaFinanciera"}
+      responses:
+        "200":
+          description: Viaje reabierto financieramente (viajes.cierre_financiero = NULL)
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Viaje"}
+        "409": {$ref: "#/components/responses/Error409"}
+
+  /viajes/{id}/gastos:
+    parameters:
+      - {$ref: "#/components/parameters/Id"}
+    get:
+      tags: [gastos]
+      summary: Gastos del viaje (RF-032)
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Lista de gastos variables
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: "#/components/schemas/Gasto"}
+    post:
+      tags: [gastos]
+      summary: Registrar gasto variable (UC-007, RF-028..031)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/GastoCrear"}
+      responses:
+        "201":
+          description: Gasto registrado; recalcula indicadores (RF-044)
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Gasto"}
+        "422": {$ref: "#/components/responses/Error422"}
+
+  /gastos/{gastoId}:
+    parameters:
+      - {$ref: "#/components/parameters/Id"}
+    patch:
+      tags: [gastos]
+      summary: Modificar gasto según permisos y estado del viaje (RF-033)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/GastoCrear"}
+      responses:
+        "200":
+          description: Gasto actualizado
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Gasto"}
+
+  /gastos-fijos:
+    get:
+      tags: [gastos-fijos]
+      summary: Consultar gastos fijos por vehículo/periodo (RF-038)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: vehiculoId
+          in: query
+          schema: { type: integer, format: int64 }
+      responses:
+        "200":
+          description: Gastos fijos vigentes
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: "#/components/schemas/GastoFijo"}
+    post:
+      tags: [gastos-fijos]
+      summary: Registrar gasto fijo + regla de distribución (UC-008, RF-034..037)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/GastoFijoCrear"}
+      responses:
+        "201":
+          description: Gasto fijo creado; imputaciones programadas
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/GastoFijo"}
+
+  /telemetry/positions:
+    post:
+      tags: [telemetria]
+      summary: Ingesta de posiciones de telemetría (RF-045, RF-095, RF-102..104, ADR-005, ADR-011 aprobada)
+      description: |
+        **Contrato canónico de ingesta.** Autenticado por credencial de
+        dispositivo (`X-Device-Key` — RF-103), independiente de la identidad de
+        usuarios. Acepta lotes (buffer offline retransmitido). Respuesta 202 =
+        encolado (procesamiento asíncrono en Redis/BullMQ).
+        **Idempotencia obligatoria (RF-102/RN-066):** cada posición se identifica
+        por `deviceId + tDispositivo`; el cliente genera `idMensaje`
+        determinísticamente, de modo que las retransmisiones no duplican efectos.
+        Validación estricta en el borde (RF-104): lat, lng, tDispositivo y
+        precisionM obligatorios; campos desconocidos se conservan en `extra`.
+        Frecuencia nominal de transmisión: **30 s** (DA-004 resuelta).
+        **Emisor en el MVP (ADR-011 aprobada, VT-TELE-001):** app propietaria
+        React Native + Traccar Client SDK (`tipo_fuente = MOBILE_GPS`),
+        transmisión directa en segundo plano; sin Traccar Server (DA-012
+        resuelta).
+      security: [{ deviceKey: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/LoteTelemetria"}
+      responses:
+        "202":
+          description: Lote aceptado para procesamiento
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  aceptados: { type: integer }
+                  rechazadosEsquema: { type: integer }
+                  duplicados: { type: integer, description: Posiciones con clave deviceId+tDispositivo ya procesadas (RN-066) }
+                  correlacionId: { type: string, format: uuid }
+        "401": {$ref: "#/components/responses/Error401"}
+        "429":
+          description: Límite de tasa excedido (RNF-005)
+
+  /vehicles/{id}/telemetry/latest:
+    parameters:
+      - {$ref: "#/components/parameters/Id"}
+    get:
+      tags: [telemetria]
+      summary: Última posición válida y estado del dispositivo de un vehículo (RF-054, RF-055)
+      description: |
+        Fuente: última posición válida (RN-044). Incluye estado de comunicación
+        del dispositivo (RF-057/RF-101), batería y lastSeen.
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Última posición válida + estado del dispositivo
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/PosicionActual"}
+        "404": {$ref: "#/components/responses/ErrorGenerico"}
+
+  /vehicles/{id}/telemetry/history:
+    parameters:
+      - {$ref: "#/components/parameters/Id"}
+    get:
+      tags: [telemetria]
+      summary: Serie temporal de posiciones válidas por periodo (RF-058)
+      description: |
+        Paginación por ventana temporal. Reemplaza al alias
+        `/monitoreo/posiciones/{vehiculoId}/historico`.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - {name: desde, in: query, required: true, schema: {type: string, format: date-time}}
+        - {name: hasta, in: query, required: true, schema: {type: string, format: date-time}}
+        - {name: limit, in: query, schema: {type: integer, default: 1000, maximum: 5000}}
+      responses:
+        "200":
+          description: Serie de posiciones válidas ordenada por tDispositivo
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: "#/components/schemas/PuntoRecorrido"}
+        "404": {$ref: "#/components/responses/ErrorGenerico"}
+
+  /vehicles/{id}/telemetry/route:
+    parameters:
+      - {$ref: "#/components/parameters/Id"}
+    get:
+      tags: [telemetria]
+      summary: Ruta reconstruida de un vehículo por periodo (RF-097)
+      description: |
+        Reconstrucción de ruta a partir de la secuencia temporal de posiciones
+        válidas (RN-061), con marcadores de cobertura (huecos — KPI-08).
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - {name: desde, in: query, required: true, schema: {type: string, format: date-time}}
+        - {name: hasta, in: query, required: true, schema: {type: string, format: date-time}}
+      responses:
+        "200":
+          description: Ruta reconstruida con distancia real y cobertura
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/RutaReconstruida"}
+        "404": {$ref: "#/components/responses/ErrorGenerico"}
+
+  /trips/{id}/telemetry:
+    parameters:
+      - {$ref: "#/components/parameters/Id"}
+    get:
+      tags: [telemetria]
+      summary: Resumen de telemetría del viaje (RF-059, RF-098, RF-106)
+      description: |
+        Distancia real (suma de segmentos GPS filtrados — RN-061/RF-098),
+        distancia planificada (servicio de routing) y desviación (RF-106).
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Resumen de telemetría del viaje con distancias y desviación
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/TelemetriaViaje"}
+        "404": {$ref: "#/components/responses/ErrorGenerico"}
+
+  /monitoreo/posiciones:
+    get:
+      tags: [monitoreo]
+      summary: Última posición válida de la flota (RF-053, RF-055, RN-044)
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Posición actual por vehículo + estado operativo (RF-056) + lastSeen
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: "#/components/schemas/PosicionActual"}
+
+  /monitoreo/posiciones/{vehiculoId}/historico:
+    parameters:
+      - {$ref: "#/components/parameters/Id"}
+    get:
+      tags: [monitoreo]
+      summary: "[DEPRECATED] Alias de /vehicles/{id}/telemetry/history (RF-058)"
+      deprecated: true
+      description: |
+        Mantenido por compatibilidad con clientes existentes. Usar
+        `/vehicles/{id}/telemetry/history`.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - {name: desde, in: query, required: true, schema: {type: string, format: date-time}}
+        - {name: hasta, in: query, required: true, schema: {type: string, format: date-time}}
+      responses:
+        "200":
+          description: Serie de posiciones válidas
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: "#/components/schemas/PuntoRecorrido"}
+
+  /mantenimientos/planes:
+    get:
+      tags: [mantenimiento]
+      summary: Planes preventivos (RF-061/062)
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Planes configurados
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: "#/components/schemas/PlanMantenimiento"}
+    post:
+      tags: [mantenimiento]
+      summary: Registrar plan (RF-061)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/PlanMantenimientoCrear"}
+      responses:
+        "201":
+          description: Plan creado
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/PlanMantenimiento"}
+
+  /mantenimientos/realizados:
+    post:
+      tags: [mantenimiento]
+      summary: Registrar mantenimiento realizado (RF-066..068)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [planId, kmAlMomento]
+              properties:
+                planId: { type: integer, format: int64 }
+                kmAlMomento: { type: number }
+                tipo: { type: string }
+                observaciones: { type: string }
+      responses:
+        "201":
+          description: Registrado; recalcula próximo ciclo (RN-050 conserva historial)
+
+  /alertas:
+    get:
+      tags: [alertas]
+      summary: Consultar alertas (RF-069)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: estado
+          in: query
+          schema: {$ref: "#/components/schemas/EstadoAlerta"}
+      responses:
+        "200":
+          description: Alertas filtradas
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: "#/components/schemas/Alerta"}
+  /alertas/{id}/estado:
+    parameters:
+      - {$ref: "#/components/parameters/Id"}
+    patch:
+      tags: [alertas]
+      summary: Atender o descartar alerta (RF-071, RN-051/053)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [estado]
+              properties:
+                estado: {$ref: "#/components/schemas/EstadoAlerta"}
+      responses:
+        "200":
+          description: Estado actualizado conservando historial
+
+  /reportes/dashboard:
+    get:
+      tags: [reportes]
+      summary: Indicadores del panel (RF-079..083)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - {name: periodo, in: query, schema: {type: string, enum: [HOY, SEMANA, MES, TRIMESTRE]}}
+      responses:
+        "200":
+          description: Agregados operativos, financieros, mantenimiento y telemetría
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Dashboard"}
+
+  /reportes/{tipo}:
+    get:
+      tags: [reportes]
+      summary: Reporte parametrizado (RF-072..077)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - {name: tipo, in: path, required: true, schema: {type: string, enum: [flota, viajes, vehiculo, mantenimientos, kilometraje]}}
+        - {name: formato, in: query, schema: {type: string, enum: [json, csv, xlsx]}, description: Exportación RF-078}
+      responses:
+        "200":
+          description: Resultado del reporte en el formato solicitado
+
+  /audit/entries:
+    get:
+      tags: [auditoria]
+      summary: Consultar registros de auditoría (RF-072)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - {name: fecha_desde, in: query, schema: {type: string, format: date-time}}
+        - {name: fecha_hasta, in: query, schema: {type: string, format: date-time}}
+        - {name: usuario_id, in: query, schema: {type: integer, format: int64}}
+        - {name: entidad_tipo, in: query, schema: {type: string, enum: [vehiculo, viaje, gasto, ingreso, usuario, dispositivo, mensaje_telemetria, posicion, evento_telemetria, cierre_financiero, reapertura_autorizada]}}
+        - {name: operacion, in: query, schema: {type: string, enum: [INSERT, UPDATE, DELETE, ESTADO_CAMBIO, CERRAR_VIAJE, REABRIR_VIAJE]}}
+        - {name: pagina, in: query, schema: {type: integer, default: 1}}
+        - {name: tamano_pagina, in: query, schema: {type: integer, default: 50, maximum: 200}}
+      responses:
+        "200":
+          description: Lista de entradas de auditoría
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  datos:
+                    type: array
+                    items: {$ref: "#/components/schemas/EntradaAuditoria"}
+                  total: {type: integer}
+                  pagina: {type: integer}
+                  tamano_pagina: {type: integer}
+
+  /config:
+    get:
+      tags: [configuracion]
+      summary: Obtener configuración del sistema (RF-074)
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Parámetros de configuración
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {type: string}
+    put:
+      tags: [configuracion]
+      summary: Actualizar configuración del sistema (RF-075)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {type: string}
+      responses:
+        "200":
+          description: Configuración actualizada
+        "403": {$ref: "#/components/responses/ErrorGenerico"}
+
+  /catalogs/categories:
+    get:
+      tags: [catalogos]
+      summary: Listar categorías de gasto (RF-028)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - {name: tipo, in: query, schema: {type: string, enum: [VARIABLE, FIJO]}}
+        - {name: activo, in: query, schema: {type: boolean}}
+      responses:
+        "200":
+          description: Lista de categorías
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: "#/components/schemas/CategoriaGasto"}
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    deviceKey:
+      type: apiKey
+      in: header
+      name: X-Device-Key
+
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { type: integer, format: int64 }
+    Pagina:
+      name: pagina
+      in: query
+      schema: { type: integer, default: 1 }
+    Limite:
+      name: limite
+      in: query
+      schema: { type: integer, default: 50, maximum: 200 }
+
+  schemas:
+    SolicitudCierreFinanciero:
+      type: object
+      description: Cuerpo de cierre financiero (RN-054, ADR-010)
+      required: [observaciones]
+      properties:
+        observaciones:
+          type: string
+          description: Justificación del cierre (obligatoria, trazabilidad)
+
+    SolicitudReaperturaFinanciera:
+      type: object
+      description: Cuerpo de reapertura financiera (RN-055/056, ADR-010)
+      required: [motivo, camposModificados]
+      properties:
+        motivo:
+          type: string
+          description: Justificación obligatoria de la reapertura
+        camposModificados:
+          type: array
+          items:
+            type: object
+            properties:
+              campo: { type: string }
+              valorAnterior: {}
+              valorNuevo: {}
+        segundoAutorizadorId:
+          type: integer
+          format: int64
+          description: Requerido para flete bruto (doble aprobación OPERADOR_DESPACHO + ADMIN_FLOTA)
+        evidenciaFisicaRef:
+          type: string
+          description: Referencia de evidencia física para corrección de kilometraje (ADMIN_FLOTA)
+
+    Error:
+      type: object
+      description: Formato de error consistente (RNF-035/050)
+      properties:
+        codigo:
+          type: string
+          example: RN_023_VIAJE_ACTIVO
+        mensaje:
+          type: string
+          description: Mensaje comprensible con acción sugerida cuando aplique
+        correlacionId:
+          type: string
+          format: uuid
+          description: Trazabilidad entre componentes (RNF-048)
+    EntradaAuditoria:
+      type: object
+      description: Registro de auditoría (RF-072, RNF-055)
+      properties:
+        id: {type: integer, format: int64}
+        usuarioId: {type: integer, format: int64}
+        fechaHora: {type: string, format: date-time}
+        operacion: {type: string, enum: [INSERT, UPDATE, DELETE, ESTADO_CAMBIO, CERRAR_VIAJE, REABRIR_VIAJE]}
+        entidadTipo: {type: string}
+        entidadId: {type: integer, format: int64}
+        valoresAnteriores: {type: object, nullable: true}
+        valoresNuevos: {type: object, nullable: true}
+        ip: {type: string}
+        correlacionId: {type: string, format: uuid}
+    CategoriaGasto:
+      type: object
+      description: Categoría de gasto (RF-028)
+      properties:
+        id: {type: integer, format: int64}
+        nombre: {type: string}
+        tipo: {type: string, enum: [VARIABLE, FIJO]}
+        activo: {type: boolean}
+    EstadoVehiculo:
+      type: string
+      enum: [DISPONIBLE, EN_RUTA, EN_MANTENIMIENTO, FUERA_SERVICIO]   # RN-009
+    EstadoViaje:
+      type: string
+      enum: [PROGRAMADO, EN_CURSO, FINALIZADO, CANCELADO]            # RF-021
+    EstadoAlerta:
+      type: string
+      enum: [PENDIENTE, ATENDIDA, DESCARTADA]                        # RN-051
+
+    Sesion:
+      type: object
+      properties:
+        token: { type: string }
+        expiraEn: { type: string, format: date-time }
+        usuario: {$ref: "#/components/schemas/Usuario"}
+
+    Usuario:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        email: { type: string, format: email }
+        nombre: { type: string }
+        activo: { type: boolean }
+        roles:
+          type: array
+          items: {$ref: "#/components/schemas/Rol"}
+    UsuarioCrear:
+      type: object
+      required: [email, nombre, password, rolesIds]
+      properties:
+        email: { type: string, format: email }
+        nombre: { type: string }
+        password: { type: string, format: password }
+        rolesIds:
+          type: array
+          items: { type: integer, format: int64 }
+    UsuarioActualizar:
+      type: object
+      properties:
+        nombre: { type: string }
+        activo: { type: boolean }
+        rolesIds:
+          type: array
+          items: { type: integer, format: int64 }
+    PaginaUsuarios:
+      type: object
+      properties:
+        total: { type: integer }
+        pagina: { type: integer }
+        items:
+          type: array
+          items: {$ref: "#/components/schemas/Usuario"}
+    Rol:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        nombre: { type: string, enum: [ADMIN_FLOTA, OPERADOR_DESPACHO, MECANICO_TALLER] }   # RN-004: 3 roles; CONDUCTOR eliminado, GESTOR_FINANCIERO fusionado en OPERADOR_DESPACHO
+        permisos:
+          type: array
+          items: { type: string }
+
+    Vehiculo:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        placa: { type: string }
+        marca: { type: string }
+        modelo: { type: string }
+        tipo: { type: string }
+        anio: { type: integer }
+        odometroActualKm: { type: number }
+        estado: {$ref: "#/components/schemas/EstadoVehiculo"}
+    VehiculoCrear:
+      type: object
+      required: [placa, marca, modelo]
+      properties:
+        placa: { type: string, maxLength: 20 }
+        marca: { type: string }
+        modelo: { type: string }
+        tipo: { type: string }
+        anio: { type: integer }
+        odometroInicialKm: { type: number, default: 0 }   # RF-008
+
+    Conductor:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        nombre: { type: string }
+        identificacion: { type: string }
+        licencia: { type: string }
+        vencimientoLicencia: { type: string, format: date }
+        activo: { type: boolean }                          # RN-014
+    ConductorCrear:
+      type: object
+      required: [nombre, identificacion]
+      properties:
+        nombre: { type: string }
+        identificacion: { type: string }
+        licencia: { type: string }
+        vencimientoLicencia: { type: string, format: date }
+
+    Viaje:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        vehiculoId: { type: integer, format: int64 }
+        conductorId: { type: integer, format: int64 }
+        origen: { type: string }
+        destino: { type: string }
+        fechaInicio: { type: string, format: date-time }
+        fechaFinPrevista: { type: string, format: date-time }
+        fechaFinReal: { type: string, format: date-time }
+        fleteBruto: { type: number }                       # RF-025
+        kmInicial: { type: number }
+        kmFinal: { type: number }
+        estado: {$ref: "#/components/schemas/EstadoViaje"}
+        indicadores: {$ref: "#/components/schemas/Indicadores"}   # RF-039..043
+    ViajeCrear:
+      type: object
+      required: [vehiculoId, origen, destino, fechaInicio, fleteBruto]
+      properties:
+        vehiculoId: { type: integer, format: int64 }       # RN-017
+        conductorId: { type: integer, format: int64 }      # RN-018
+        origen: { type: string }
+        destino: { type: string }
+        fechaInicio: { type: string, format: date-time }
+        fechaFinPrevista: { type: string, format: date-time }
+        fleteBruto: { type: number, minimum: 0 }           # RN-024
+
+    Indicadores:
+      type: object
+      description: Materialización recalculable; datosIncompletos=true cuando falta kilometraje válido (RN-037)
+      properties:
+        costoTotal: { type: number }
+        margenNeto: { type: number }
+        margenPorcentual: { type: number }
+        costoPorKm: { type: number }
+        ingresoPorKm: { type: number }
+        datosIncompletos: { type: boolean }
+
+    Gasto:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        viajeId: { type: integer, format: int64 }
+        categoriaId: { type: integer, format: int64 }
+        valor: { type: number, minimum: 0 }                # RN-029
+        fechaGasto: { type: string, format: date }
+        descripcion: { type: string }
+        evidenciaUrl: { type: string }                     # RF-031
+    GastoCrear:
+      type: object
+      required: [categoriaId, valor, fechaGasto]
+      properties:
+        categoriaId: { type: integer, format: int64 }
+        valor: { type: number, minimum: 0 }
+        fechaGasto: { type: string, format: date }
+        descripcion: { type: string }
+        evidenciaUrl: { type: string }
+
+    GastoFijo:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        vehiculoId: { type: integer, format: int64, nullable: true }
+        concepto: { type: string, example: SEGURO }        # RF-034
+        valorPeriodo: { type: number }
+        periodicidad: { type: string, enum: [MENSUAL, TRIMESTRAL, ANUAL, UNICO] }
+        vigenteDesde: { type: string, format: date }       # RN-031
+        vigenteHasta: { type: string, format: date, nullable: true }
+    GastoFijoCrear:
+      type: object
+      required: [concepto, valorPeriodo, periodicidad, vigenteDesde, reglaImputacionId]
+      properties:
+        vehiculoId: { type: integer, format: int64, nullable: true }
+        concepto: { type: string }
+        valorPeriodo: { type: number, minimum: 0 }
+        periodicidad: { type: string, enum: [MENSUAL, TRIMESTRAL, ANUAL, UNICO] }
+        vigenteDesde: { type: string, format: date }
+        vigenteHasta: { type: string, format: date, nullable: true }
+        reglaImputacionId: { type: integer, format: int64 } # RN-030; método = DA-003
+
+    TramaTelemetria:
+      type: object
+      required: [idMensaje, tDispositivo, lat, lng, precisionM]  # RF-104
+      properties:
+        idMensaje:
+          type: string
+          maxLength: 64
+          description: |
+            Identificador único del mensaje; base de deduplicación (RN-042).
+            Con MOBILE_GPS el cliente lo genera determinísticamente desde
+            `deviceId + tDispositivo` (RF-102/RN-066) para que las
+            retransmisiones del buffer offline sean idempotentes.
+        tDispositivo:
+          type: string
+          format: date-time
+          description: Fecha/hora de adquisición en el dispositivo, UTC (RF-048, RNF-067)
+        lat: { type: number, minimum: -90, maximum: 90, description: Grados decimales (RF-104) }
+        lng: { type: number, minimum: -180, maximum: 180, description: Grados decimales (RF-104) }
+        precisionM: { type: number, minimum: 0, description: Precisión del fix GPS en metros — obligatoria con fuente móvil (RF-104); base del filtrado RF-105/RN-065 }
+        velocidadKmh: { type: number, minimum: 0, description: km/h }
+        rumbo: { type: number, minimum: 0, maximum: 360, description: Grados }
+        altitudM: { type: number, description: Metros }
+        movimiento: { type: boolean, description: Indicador de motion }
+        nivelBateria: { type: number, minimum: 0, maximum: 100, description: Nivel de batería del smartphone en % (indicador R-013) }
+        odometroKm: { type: number, minimum: 0, description: Kilometraje si el dispositivo lo provee (RF-049); ausente con MOBILE_GPS (ADR-011) }
+        extra:
+          type: object
+          additionalProperties: true
+          description: Campos propietarios del fabricante o del cliente de rastreo; se conservan sin rechazar (RF-104, adaptador R-004)
+    LoteTelemetria:
+      type: object
+      required: [tramas]
+      properties:
+        tramas:
+          type: array
+          maxItems: 500
+          items: {$ref: "#/components/schemas/TramaTelemetria"}
+
+    RutaReconstruida:
+      type: object
+      description: Ruta reconstruida desde posiciones válidas (RF-097)
+      properties:
+        vehiculoId: { type: integer, format: int64 }
+        desde: { type: string, format: date-time }
+        hasta: { type: string, format: date-time }
+        puntos:
+          type: array
+          items: {$ref: "#/components/schemas/PuntoRecorrido"}
+        distanciaRealKm: { type: number, description: Suma de segmentos entre posiciones válidas consecutivas (RN-061/RF-098) }
+        huecos:
+          type: array
+          description: Intervalos sin posiciones válidas (KPI-08, RF-101)
+          items:
+            type: object
+            properties:
+              desde: { type: string, format: date-time }
+              hasta: { type: string, format: date-time }
+        coberturaPct: { type: number, description: Segmentos reconstruibles / esperados (KPI-07) }
+
+    TelemetriaViaje:
+      type: object
+      description: Resumen de telemetría de un viaje (RF-059, RF-106)
+      properties:
+        viajeId: { type: integer, format: int64 }
+        vehiculoId: { type: integer, format: int64 }
+        dispositivoId: { type: integer, format: int64 }
+        ultimaPosicion: {$ref: "#/components/schemas/PuntoRecorrido"}
+        distanciaRealKm: { type: number, nullable: true, description: Suma de segmentos GPS filtrados (RF-098); null si < 2 posiciones válidas (RN-037) }
+        distanciaPlanificadaKm: { type: number, nullable: true, description: Fuente servicio de routing (RF-106) }
+        desviacionKm: { type: number, nullable: true, description: real − planificada (RF-106) }
+        desviacionPct: { type: number, nullable: true, description: Desviación relativa (RF-106) }
+        distanciaDatosIncompletos: { type: boolean, description: true si la distancia no es definitiva (RN-037) }
+
+    PosicionActual:
+      type: object
+      properties:
+        vehiculoId: { type: integer, format: int64 }
+        dispositivoId: { type: integer, format: int64 }
+        lat: { type: number }
+        lng: { type: number }
+        tDispositivo: { type: string, format: date-time }
+        tRecepcion: { type: string, format: date-time }
+        precisionM: { type: number, description: Metros }
+        nivelBateria: { type: number, description: "Nivel de batería del smartphone en % (indicador R-013)" }
+        estadoVehiculo: {$ref: "#/components/schemas/EstadoVehiculo"}
+        sinComunicacion: { type: boolean, description: true si supera umbral configurado (RF-057) }
+    PuntoRecorrido:
+      type: object
+      properties:
+        lat: { type: number }
+        lng: { type: number }
+        tDispositivo: { type: string, format: date-time }
+        velocidadKmh: { type: number }
+        precisionM: { type: number, description: Metros (filtrado RF-105) }
+
+    PlanMantenimiento:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        vehiculoId: { type: integer, format: int64 }
+        nombreTarea: { type: string }
+        intervaloKm: { type: number, nullable: true }       # RN-046
+        intervaloDias: { type: integer, nullable: true }
+        umbralAlertaPct: { type: integer, default: 80 }
+        proximoVencimientoKm: { type: number, nullable: true }
+        proximoVencimientoFecha: { type: string, format: date, nullable: true }
+    PlanMantenimientoCrear:
+      type: object
+      required: [vehiculoId, nombreTarea]
+      properties:
+        vehiculoId: { type: integer, format: int64 }
+        nombreTarea: { type: string }
+        intervaloKm: { type: number, nullable: true }
+        intervaloDias: { type: integer, nullable: true }
+        umbralAlertaPct: { type: integer, minimum: 1, maximum: 99 }
+
+    Alerta:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        tipo: { type: string, enum: [MANT_PROXIMO, MANT_VENCIDO, SIN_COMUNICACION, TELEMETRIA_INVALIDA] }  # RF-070
+        entidadTipo: { type: string }
+        entidadId: { type: integer, format: int64 }
+        estado: {$ref: "#/components/schemas/EstadoAlerta"}
+        generadaEn: { type: string, format: date-time }
+        atendidaEn: { type: string, format: date-time, nullable: true }
+
+    Dashboard:
+      type: object
+      properties:
+        flotaPorEstado:
+          type: object
+          properties:
+            disponible: { type: integer }
+            enRuta: { type: integer }
+            enMantenimiento: { type: integer }
+            fueraServicio: { type: integer }
+        finanzasPeriodo:
+          type: object
+          properties:
+            ingresos: { type: number }
+            costos: { type: number }
+            margen: { type: number }
+        mantenimientos:
+          type: object
+          properties:
+            proximos: { type: integer }
+            vencidos: { type: integer }
+        telemetria:
+          type: object
+          properties:
+            activos: { type: integer }
+            sinComunicacion: { type: integer }
+
+  responses:
+    Error401:
+      description: No autenticado o credencial inválida
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+    Error409:
+      description: Conflicto con reglas de negocio (unicidad o transición de estado)
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+    Error422:
+      description: Datos inválidos según reglas de validación
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+    ErrorGenerico:
+      description: Error controlado sin exposición de detalles internos (RNF-026)
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}

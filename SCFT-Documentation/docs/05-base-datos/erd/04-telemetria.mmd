@@ -1,0 +1,65 @@
+erDiagram
+    dispositivos {
+        bigint id PK
+        varchar tipo_fuente "MOBILE_GPS (MVP aprobado) | DEDICATED_GPS (futuro) — ADR-011"
+        varchar fabricante "MOBILE_GPS: 'SCTF'"
+        varchar modelo "MOBILE_GPS: 'SCTF Mobile Tracking App'"
+        varchar serie UK
+        varchar credencial_hash "X-Device-Key / device token (RF-103, RNF-068)"
+        bigint vehiculo_id FK "UNIQUE WHERE activo (RN-038/062)"
+        bigint conductor_id FK "opcional (RF-100)"
+        boolean activo
+        timestamptz last_seen_at "detector RF-057/RF-101"
+        timestamptz creado_en
+    }
+
+    mensajes_telemetria {
+        bigint id PK
+        varchar id_mensaje UK "MOBILE_GPS: derivado de deviceId+t_dispositivo (RN-066)"
+        bigint dispositivo_id FK
+        timestamptz t_dispositivo "UTC — adquisición"
+        timestamptz t_recepcion "UTC — recepción"
+        double lat "grados decimales"
+        double lng "grados decimales"
+        numeric precision_m "accuracy (m) — RF-104/RF-105"
+        numeric velocidad_kmh
+        smallint rumbo "grados"
+        numeric altitud_m "metros"
+        boolean movimiento "motion"
+        smallint nivel_bateria "0..100 %"
+        numeric odometro_reportado_km "NULL con MOBILE_GPS (ADR-011)"
+        jsonb payload_original
+        varchar resultado
+        text motivo_rechazo
+    }
+
+    posiciones {
+        bigint dispositivo_id FK "PK compuesta parte 1 — idempotencia (RN-066)"
+        bigint vehiculo_id FK "denormalizado para consulta"
+        double lat "grados decimales"
+        double lng "grados decimales"
+        timestamptz t_dispositivo "PK compuesta parte 2 — UTC"
+        timestamptz t_recepcion "UTC"
+        numeric precision_m "metros"
+        numeric velocidad_kmh "km/h"
+        smallint rumbo "grados"
+        numeric altitud_m "metros"
+        boolean movimiento
+        smallint nivel_bateria "porcentaje"
+    }
+
+    eventos_telemetria {
+        bigint id PK
+        bigint dispositivo_id FK
+        varchar tipo "SIN_COMUNICACION | HUECO_TELEMETRIA | DATO_INVALIDO | REINICIO"
+        jsonb detalle "huecos ≥ 60 s alimentan KPI-08"
+        timestamptz ocurrido_en "UTC"
+        timestamptz creado_en
+    }
+
+    vehiculos ||--o| dispositivos : "equipado con"
+    conductores |o--o| dispositivos : "asociado a (RF-100)"
+    dispositivos ||--o{ mensajes_telemetria : "emite"
+    mensajes_telemetria ||--o| posiciones : "deriva"
+    dispositivos ||--o{ eventos_telemetria : "genera"
+    vehiculos ||--o{ posiciones : "ubica"

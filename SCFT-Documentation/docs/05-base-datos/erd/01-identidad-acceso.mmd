@@ -1,0 +1,42 @@
+erDiagram
+    usuarios {
+        bigint id PK
+        varchar email UK
+        varchar nombre
+        varchar password_hash
+        boolean activo
+        varchar token_recuperacion
+        timestamptz token_exp
+        timestamptz creado_en
+        timestamptz actualizado_en
+        bigint creado_por FK
+    }
+
+    roles {
+        bigint id PK
+        varchar nombre UK
+        boolean activo
+        timestamptz creado_en
+    }
+
+    permisos {
+        bigint id PK
+        varchar codigo UK
+        text descripcion
+    }
+
+    usuario_rol {
+        bigint usuario_id FK
+        bigint rol_id FK
+    }
+
+    rol_permiso {
+        bigint rol_id FK
+        bigint permiso_id FK
+    }
+
+    usuarios ||--o{ usuario_rol : "tiene"
+    roles ||--o{ usuario_rol : "asigna"
+    roles ||--o{ rol_permiso : "posee"
+    permisos ||--o{ rol_permiso : "compone"
+    usuarios ||--o| usuarios : "creado_por"

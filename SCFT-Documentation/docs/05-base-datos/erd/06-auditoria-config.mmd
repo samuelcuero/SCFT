@@ -1,0 +1,23 @@
+erDiagram
+    auditoria {
+        bigint id PK
+        bigint usuario_id FK
+        timestamptz fecha_hora
+        varchar operacion
+        varchar entidad_tipo
+        bigint entidad_id
+        jsonb valores_anteriores
+        jsonb valores_nuevos
+        varchar ip
+        uuid correlacion_id
+    }
+
+    configuracion {
+        varchar clave PK
+        jsonb valor
+        text descripcion
+        bigint actualizado_por FK
+        timestamptz actualizado_en
+    }
+
+    usuarios ||--o{ auditoria : "registra"

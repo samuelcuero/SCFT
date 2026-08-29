@@ -1,0 +1,17 @@
+graph TB
+    subgraph FINANZAS["Contexto Financiero"]
+        ING["GestorIngresos<br>flete bruto por viaje<br>(RF-025..027)"]
+        GVAR["GestorGastosVariables<br>categorías, evidencia, anulación<br>(RF-028..033)"]
+        GFIJ["GestorGastosFijos<br>periodicidad y vigencia<br>(RF-034..036)"]
+        REG["CatalogoReglasImputacion<br>reglas versionadas (RN-030..033)"]
+        MOT["MotorImputacion<br>distribución a viajes/periodos,<br>anti-doble-imputación (RF-037)"]
+        RENT["MotorRentabilidad<br>fórmulas ÚNICAS del sistema<br>(RF-039..043, RN-034..037)"]
+        PROY["ProyectorIndicadores<br>materializa indicadores_viaje,<br>recalcula on-change (RF-044)"]
+    end
+    VIAJES[("Viajes /<br>Kilometraje")]
+
+    GVAR --> RENT
+    ING --> RENT
+    GFIJ --> REG --> MOT --> RENT
+    VIAJES -->|"km válidos"| RENT
+    RENT --> PROY

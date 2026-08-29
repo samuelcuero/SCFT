@@ -1,0 +1,35 @@
+graph TD
+    %% Estilos de Nodos
+    classDef person fill:#084298,stroke:#052c65,color:#fff,stroke-width:2px;
+    classDef system fill:#1168bd,stroke:#0b4884,color:#fff,stroke-width:2px;
+    classDef external fill:#6c757d,stroke:#495057,color:#fff,stroke-width:2px;
+    classDef iot fill:#198754,stroke:#146c43,color:#fff,stroke-width:2px;
+
+    %% Actores Humanos
+    U_Admin["<b>Administrador (admin)</b><br/>[Persona]<br/>Gestiona unidades, conductores (entidad), usuarios, configuración, alertas y cierres financieros."]:::person
+    U_Oper["<b>Operador (operador)</b><br/>[Persona]<br/>Planifica y monitorea viajes; gestiona mantenimiento y finanzas (Ver+Modificar)."]:::person
+    U_Mec["<b>Encargado de Taller</b><br/>[Persona (Opcional)]<br/>Gestión técnica de OTs y mantenimientos en patio."]:::person
+
+    %% Dispositivos IoT
+    GPS["<b>Dispositivo GPS / GPRS</b><br/>[Sistema Hardware IoT]<br/>Transmite tramas periódicas de ubicación, velocidad, eventos y odómetro."]:::iot
+
+    %% Sistema Principal
+    SCTF["<b>Sistema de Control y Telemetría de Flotas (SCTF)</b><br/>[Sistema de Software]<br/>Centraliza la operación logística, telemetría IoT, mantenimientos preventivos y análisis financiero por viaje."]:::system
+
+    %% Sistemas Externos
+    Maps["<b>Servicio de Mapas y Geocodificación</b><br/>[Sistema Externo]<br/>Proporciona renderizado de mapas vectoriales, búsqueda de direcciones y trazado de rutas (Mapbox/Leaflet)."]:::external
+    Storage["<b>Almacenamiento de Archivos (S3 / Blob)</b><br/>[Sistema Externo]<br/>Almacena imágenes de evidencias de gastos, facturas y documentos de la flota."]:::external
+    Notify["<b>Servicio de Notificaciones</b><br/>[Sistema Externo]<br/>Envío de alertas críticas e informativas por Email, SMS o Push (Twilio/SendGrid/FCM)."]:::external
+
+    %% Relaciones Actores -> SCTF
+    U_Admin -->|Monitorea flota, configura parámetros y gestiona OTs y cierres| SCTF
+    U_Oper -->|Programa viajes, gestiona mantenimiento y finanzas, atiende alertas| SCTF
+    U_Mec -->|Consulta OTs y registra repuestos/intervenciones| SCTF
+
+    %% Relaciones IoT -> SCTF
+    GPS -->|Envía tramas de posición, velocidad y eventos vía TCP/UDP/HTTP| SCTF
+
+    %% Relaciones SCTF -> Externos
+    SCTF -->|Solicita capas de mapa, azulejos vectoriales y rutas| Maps
+    SCTF -->|Guarda y recupera fotos de vales y documentos técnicos| Storage
+    SCTF -->|Dispara alertas por exceso de velocidad, mantenimiento o pánico| Notify

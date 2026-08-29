@@ -1,0 +1,11 @@
+graph LR
+    DEV["Dispositivo GPS/GPRS"] -->|"HTTPS lote<br>X-Device-Key"| GW["EndpointIngesta<br>auth + esquema mínimo<br>(RF-045/046)"]
+    GW --> Q[["Cola<br>crudo at-least-once"]]
+    Q --> DED["Deduplicador<br>idMensaje único (RN-042)"]
+    DED --> ORD["OrdenadorTemporal<br>por tDispositivo (RN-043)"]
+    ORD --> VAL["ValidadorReglas<br>coords, saltos odómetro (RF-051)"]
+    VAL -->|inválido/duplicado/atrasado| REG["RegistroRechazos<br>auditoría de datos (RF-052, RN-041)"]
+    VAL -->|válido| POS["ProyectorPosiciones<br>particiones mensuales, nunca retrocede (RN-044)"]
+    VAL --> ODO["ActualizadorOdometro<br>monotónico (RF-050) — fuente: ADR-001"]
+    POS & ODO --> COM["MonitorComunicacion<br>last_seen → sin-comunicación (RF-057)"]
+    COM & VAL --> EVT["GeneradorEventos<br>eventos_telemetria (RF-060)"]

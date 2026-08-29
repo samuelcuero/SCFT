@@ -1,0 +1,14 @@
+graph TB
+    subgraph MANTENIMIENTO["Contexto Mantenimiento Preventivo"]
+        PM["GestorPlanes<br>intervalos km/días + umbral<br>(RF-061/062, RN-045/046)"]
+        EVAL["EvaluadorVencimientos<br>cron: cumple CUALQUIERA condición<br>primero (RN-047), km restante (RF-063)"]
+        GA["GeneradorAlertasMant<br>preventiva / vencida con dedupe<br>(RF-064/065, RN-048/049/052)"]
+        RM["RegistroMantenimientos<br>realizados + historial inmutable<br>(RF-066/067, RN-050)"]
+        CY["ActualizadorCiclo<br>próximo vencimiento tras servicio<br>(RF-068)"]
+    end
+    KM[("Odómetro validado<br>(telemetría)")]
+    ALERTAS["Módulo alertas"]
+
+    KM --> EVAL
+    PM --> EVAL --> GA --> ALERTAS
+    GA --> RM --> CY --> EVAL

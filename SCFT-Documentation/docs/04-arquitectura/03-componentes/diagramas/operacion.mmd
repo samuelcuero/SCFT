@@ -1,0 +1,16 @@
+graph TB
+    subgraph OPERACION["Contexto Operación Logística"]
+        VS["ServicioVehiculos<br>ABM + catálogo tipos"]
+        SEM["MaquinaEstadosVehiculo<br>DISPONIBLE/EN_RUTA/<br>EN_MANTENIMIENTO/FUERA_SERVICIO<br>(RN-008..013)"]
+        CS["ServicioConductores<br>ABM + habilitación (RN-014)"]
+        VCY["ServicioViajes<br>ciclo PROGRAMADO→EN_CURSO→<br>FINALIZADO/CANCELADO (RN-017..023)"]
+        DV["ValidadorDisponibilidad<br>único viaje activo, conductor libre"]
+    end
+    AUD["Auditoría (transversal)"]
+
+    VS --> SEM
+    VCY --> DV
+    DV --> SEM
+    DV --> CS
+    SEM -.->|"cambios de estado"| AUD
+    VCY -.->|"transiciones"| AUD

@@ -1,0 +1,54 @@
+erDiagram
+    vehiculos {
+        bigint id PK
+        varchar placa UK
+        varchar marca
+        varchar modelo
+        varchar tipo
+        smallint anio
+        numeric odometro_inicial_km
+        numeric odometro_actual_km
+        varchar estado
+        bigint conductor_id FK
+        boolean activo
+        timestamptz creado_en
+        timestamptz actualizado_en
+        bigint creado_por FK
+    }
+
+    conductores {
+        bigint id PK
+        varchar nombre
+        varchar identificacion UK
+        varchar licencia
+        date vencimiento_licencia
+        varchar telefono
+        boolean activo
+        timestamptz creado_en
+        timestamptz actualizado_en
+        bigint creado_por FK
+    }
+
+    viajes {
+        bigint id PK
+        bigint vehiculo_id FK
+        bigint conductor_id FK
+        varchar origen
+        varchar destino
+        timestamptz fecha_inicio
+        timestamptz fecha_fin_prevista
+        timestamptz fecha_fin_real
+        varchar estado
+        numeric km_inicial
+        numeric km_final
+        numeric flete_bruto
+        timestamptz cierre_financiero
+        boolean activo
+        timestamptz creado_en
+        timestamptz actualizado_en
+        bigint creado_por FK
+    }
+
+    vehiculos ||--o{ viajes : "realiza"
+    conductores ||--o{ viajes : "opera"
+    vehiculos }o--|| conductores : "asignado a"

@@ -1,0 +1,29 @@
+graph TB
+    subgraph Clientes
+        WEB["SPA Web responsive<br>Panel SCTF<br>(JS/TS framework por definir)"]
+    end
+
+    subgraph SCTF["Plataforma SCTF"]
+        API["API REST — Monolito modular<br>módulos de negocio (RF-001..088)"]
+        INGEST["IoT Ingest Service<br>recepción tramas, auth por API-key,<br>aceptación rápida"]
+        QUEUE[["Cola de mensajes<br>buffer ingesta / reintentos"]]
+        WORKER["Workers asíncronos<br>dedupe, orden, validación,<br>odómetro, alertas, imputaciones"]
+        DB[("PostgreSQL<br>OLTP transaccional")]
+        TSDB[("Particiones serie temporal<br>posiciones / mensajes_telemetria")]
+        CACHE[("Redis<br>última posición válida, sesiones")]
+    end
+
+    subgraph Externos
+        GPS["Dispositivos GPS/GPRS"]
+        MAP["Proveedor mapas (teselas)"]
+    end
+
+    WEB -->|"HTTPS JSON<br>Bearer token"| API
+    GPS -->|"POST lote tramas<br>X-Device-Key"| INGEST
+    INGEST -->|"enqueue crudo"| QUEUE
+    QUEUE -->|"consume"| WORKER
+    WORKER -->|"posiciones válidas"| TSDB
+    WORKER -->|"odómetro, eventos,<br>alertas, imputaciones"| DB
+    API -->|"lecturas/escrituras ACID"| DB
+    API -.->|"última posición"| CACHE
+    WEB -.->|"teselas"| MAP

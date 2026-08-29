@@ -1,0 +1,67 @@
+graph TD
+    subgraph Externos
+        Proveedores["Proveedores GPS / Pasarelas"]
+        Mapas["Proveedor de Mapas"]
+        Notificaciones["Servicio Notificaciones"]
+    end
+
+    subgraph SCTF["SCTF — Sistema de Control y Telemetría de Flotas"]
+        subgraph Identidad["Identidad y Acceso"]
+            Usuarios["Usuario\nRol\nPermiso\nSesión"]
+        end
+
+        subgraph Operacion["Operación Logística"]
+            Vehiculos["Vehículo\nEstado: DISPONIBLE / EN_RUTA\nEN_MANTENIMIENTO / FUERA_SERVICIO"]
+            Conductores["Conductor"]
+            Viajes["Viaje\nEstado: PROGRAMADO / EN_CURSO\nFINALIZADO / CANCELADO"]
+        end
+
+        subgraph Finanzas["Finanzas"]
+            Ingresos["Ingreso\nFlete Bruto"]
+            Gastos["Gasto Variable / Fijo"]
+            Imputaciones["ReglaImputación\nImputación"]
+            Indicadores["Indicadores\nCosto/Margen/Km"]
+        end
+
+        subgraph Telemetria["Telemetría / IoT"]
+            Dispositivos["Dispositivo\nAPI Key"]
+            Mensajes["MensajeTelemetría\nVALIDO/DUPLICADO/INVALIDO\nFUERA_SECUENCIA/ATRASADO"]
+            Posiciones["Posición"]
+            Eventos["EventoTelemetría"]
+        end
+
+        subgraph Mantenimiento["Mantenimiento"]
+            Planes["PlanMantenimiento\nkm / tiempo / ambos"]
+            Mantenimientos["Mantenimiento\nHistorial inmutable"]
+            Alertas["Alerta\nPENDIENTE / ATENDIDA\nDESCARTADA"]
+        end
+
+        Auditoría["Auditoría\nConfiguración"]
+    end
+
+    %% Relaciones principales
+    Proveedores -->|Telemetría| Telemetria
+    Telemetria -->|Posición actual / Kilometraje| Operacion
+    Telemetria -->|Kilometraje para evaluación| Mantenimiento
+    Telemetria -->|Kilometraje para costos| Finanzas
+    Operacion -->|Cierre operativo / km inicial-final| Finanzas
+    Operacion -->|Disponibilidad / Estado| Finanzas
+    Finanzas -->|Consulta viaje/vehículo| Operacion
+    Mantenimiento -->|Alertas| Alertas
+    Telemetria -->|Sin comunicación| Alertas
+    Alertas -->|Notificación| Notificaciones
+    Operacion -->|Mapa| Mapas
+    Auditoría -.->|Registro| Usuarios
+    Auditoría -.->|Registro| Vehiculos
+    Auditoría -.->|Registro| Viajes
+    Auditoría -.->|Registro| Gastos
+    Auditoría -.->|Registro| Mantenimientos
+
+    %% Estilos
+    classDef critical fill:#fff3e0,stroke:#ef6c00,stroke-width:2px;
+    classDef owned fill:#e8f5e9,stroke:#2e7d32;
+    classDef external fill:#f5f5f5,stroke:#757575,stroke-dasharray: 5 5;
+
+    class R-001,R-005,R-006 critical;
+    class Identidad,Operacion,Finanzas,Telemetria,Mantenimiento,Auditoría owned;
+    class Proveedores,Mapas,Notificaciones external;
