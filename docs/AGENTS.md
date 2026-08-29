@@ -2,7 +2,7 @@
 
 ## What this repo is
 
-Specification and design documentation for SCTF (Sistema de Control y Telemetría de Flotas). **No code exists yet.** All work is editing markdown/mmd/yaml files under `docs/`.
+Specification and design documentation for SCTF (Sistema de Control y Telemetría de Flotas). All work is editing markdown/mmd/yaml
 
 ## Key conventions
 
