@@ -1,5 +1,6 @@
 import './globals.css';
 import type { Metadata } from 'next';
+import { QueryProvider } from '@/providers/query-provider';
 
 export const metadata: Metadata = {
   title: 'SCTF — Sistema de Control y Telemetría de Flotas',
@@ -13,7 +14,9 @@ export default function RootLayout({
 }) {
   return (
     <html lang="es">
-      <body className="min-h-screen bg-slate-50 text-slate-900">{children}</body>
+      <body className="min-h-screen bg-slate-50 text-slate-900">
+        <QueryProvider>{children}</QueryProvider>
+      </body>
     </html>
   );
 }

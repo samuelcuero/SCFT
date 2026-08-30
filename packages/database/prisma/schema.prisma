@@ -18,6 +18,12 @@ model Usuario {
   
   usuarioRoles  UsuarioRol[]
   auditorias    Auditoria[]
+  ingresos      Ingreso[]
+  cierresFinancieros CierreFinanciero[]
+  reaperturas   ReaperturaAutorizada[]
+  mantenimientos Mantenimiento[]
+  alertas       Alerta[]
+  configuraciones Configuracion[]
 
   @@map("usuarios")
 }
@@ -86,6 +92,9 @@ model Vehiculo {
   viajes              Viaje[]
   posiciones          Posicion[]
   kilometrajeFuentes  KilometrajeFuente[]
+  gastosFijos         GastoFijo[]
+  planesMantenimiento PlanMantenimiento[]
+  mantenimientos      Mantenimiento[]
 
   @@map("vehiculos")
 }
@@ -109,7 +118,7 @@ model Conductor {
 model Dispositivo {
   id               BigInt      @id @default(autoincrement())
   tipoFuente       String      @default("MOBILE_GPS") @map("tipo_fuente") @db.VarChar(30)
-  fabricant        String      @default("SCTF") @map("fabricante") @db.VarChar(50)
+  fabricante       String      @default("SCTF") @map("fabricante") @db.VarChar(50)
   modelo           String      @default("Mobile App") @db.VarChar(50)
   serie            String      @unique @db.VarChar(100)
   credencialHash   String      @map("credencial_hash") @db.VarChar(255)
@@ -123,13 +132,14 @@ model Dispositivo {
   conductor        Conductor?  @relation(fields: [conductorId], references: [id])
   mensajes         MensajeTelemetria[]
   posiciones       Posicion[]
+  eventos          EventoTelemetria[]
 
   @@map("dispositivos")
 }
 
 model MensajeTelemetria {
   id                  BigInt      @default(autoincrement()) @map("id")
-  idMensaje           String      @unique @map("id_mensaje") @db.VarChar(64)
+  idMensaje           String      @map("id_mensaje") @db.VarChar(64)
   dispositivoId       BigInt      @map("dispositivo_id")
   tDispositivo        DateTime    @map("t_dispositivo") @db.Timestamptz
   tRecepcion          DateTime    @default(now()) @map("t_recepcion") @db.Timestamptz
@@ -169,6 +179,19 @@ model Posicion {
   @@map("posiciones")
 }
 
+model EventoTelemetria {
+  id              BigInt      @default(autoincrement())
+  dispositivoId   BigInt      @map("dispositivo_id")
+  tipo            String      @db.VarChar(50)
+  detalle         Json?       @map("detalle")
+  ocurridoEn      DateTime    @default(now()) @map("ocurrido_en") @db.Timestamptz
+
+  dispositivo     Dispositivo @relation(fields: [dispositivoId], references: [id])
+
+  @@id([id, ocurridoEn])
+  @@map("eventos_telemetria")
+}
+
 model Viaje {
   id                 BigInt       @id @default(autoincrement())
   vehiculoId         BigInt       @map("vehiculo_id")
@@ -187,6 +210,11 @@ model Viaje {
 
   vehiculo           Vehiculo     @relation(fields: [vehiculoId], references: [id])
   conductor          Conductor    @relation(fields: [conductorId], references: [id])
+  gastos             Gasto[]
+  ingresos           Ingreso[]
+  imputaciones       Imputacion[]
+  indicadores        IndicadorViaje?
+  cierre             CierreFinanciero?
 
   @@map("viajes")
 }
@@ -221,4 +249,205 @@ model Auditoria {
   usuario            Usuario     @relation(fields: [usuarioId], references: [id])
 
   @@map("auditoria")
+}
+
+model CategoriaGasto {
+  id      BigInt   @id @default(autoincrement())
+  nombre  String   @unique @db.VarChar(80)
+  tipo    String   @db.VarChar(10)
+  activo  Boolean  @default(true)
+
+  gastos     Gasto[]
+  gastosFijos GastoFijo[]
+
+  @@map("categorias_gasto")
+}
+
+model Ingreso {
+  id            BigInt    @id @default(autoincrement())
+  viajeId       BigInt    @map("viaje_id")
+  concepto      String    @db.VarChar(80)
+  valor         Decimal   @db.Decimal(14, 2)
+  fechaIngreso  DateTime  @default(now()) @map("fecha_ingreso") @db.Timestamptz
+  estado        String    @default("REGISTRADO") @db.VarChar(20)
+  origenId      BigInt?   @map("origen_id")
+  creadoPor     BigInt    @map("creado_por")
+  creadoEn      DateTime  @default(now()) @map("creado_en") @db.Timestamptz
+
+  viaje         Viaje     @relation(fields: [viajeId], references: [id])
+  usuario       Usuario   @relation(fields: [creadoPor], references: [id])
+
+  @@map("ingresos")
+}
+
+model Gasto {
+  id            BigInt    @id @default(autoincrement())
+  viajeId       BigInt    @map("viaje_id")
+  categoriaId   BigInt    @map("categoria_id")
+  valor         Decimal   @db.Decimal(14, 2)
+  fechaGasto    DateTime  @map("fecha_gasto") @db.Date
+  descripcion   String?   @db.Text
+  evidenciaUrl  String?   @map("evidencia_url") @db.Text
+  evidenciaRef  String?   @map("evidencia_ref") @db.Text
+  estado        String    @default("REGISTRADO") @db.VarChar(20)
+
+  viaje         Viaje          @relation(fields: [viajeId], references: [id])
+  categoria     CategoriaGasto @relation(fields: [categoriaId], references: [id])
+
+  @@map("gastos")
+}
+
+model GastoFijo {
+  id              BigInt    @id @default(autoincrement())
+  vehiculoId      BigInt?   @map("vehiculo_id")
+  categoriaId     BigInt    @map("categoria_id")
+  concepto        String    @db.VarChar(50)
+  valorPeriodo    Decimal   @map("valor_periodo") @db.Decimal(14, 2)
+  periodicidad    String    @db.VarChar(20)
+  vigenteDesde    DateTime  @map("vigente_desde") @db.Date
+  vigenteHasta    DateTime? @map("vigente_hasta") @db.Date
+  activo          Boolean   @default(true)
+
+  vehiculo        Vehiculo?      @relation(fields: [vehiculoId], references: [id])
+  categoria       CategoriaGasto @relation(fields: [categoriaId], references: [id])
+  imputaciones    Imputacion[]
+
+  @@map("gastos_fijos")
+}
+
+model ReglaImputacion {
+  id          BigInt   @id @default(autoincrement())
+  nombre      String   @db.VarChar(100)
+  metodo      String   @db.VarChar(20)
+  parametros  Json?
+  version     Int      @default(1)
+  activa      Boolean  @default(true)
+
+  imputaciones Imputacion[]
+
+  @@map("reglas_imputacion")
+}
+
+model Imputacion {
+  id              BigInt   @id @default(autoincrement())
+  gastoFijoId     BigInt   @map("gasto_fijo_id")
+  reglaId         BigInt   @map("regla_id")
+  reglaVersion    Int      @map("regla_version")
+  viajeId         BigInt   @map("viaje_id")
+  periodo         DateTime @db.Date
+  montoImputado   Decimal  @map("monto_imputado") @db.Decimal(14, 2)
+  calculoDetalle  Json?    @map("calculo_detalle")
+
+  gastoFijo       GastoFijo        @relation(fields: [gastoFijoId], references: [id])
+  regla           ReglaImputacion  @relation(fields: [reglaId], references: [id])
+  viaje           Viaje            @relation(fields: [viajeId], references: [id])
+
+  @@map("imputaciones")
+}
+
+model IndicadorViaje {
+  viajeId           BigInt    @id @map("viaje_id")
+  costoTotal        Decimal?  @map("costo_total") @db.Decimal(14, 2)
+  margenNeto        Decimal?  @map("margen_neto") @db.Decimal(14, 2)
+  margenPct         Decimal?  @map("margen_pct") @db.Decimal(7, 4)
+  kmRecorridos      Decimal?  @map("km_recorridos") @db.Decimal(12, 1)
+  costoKm           Decimal?  @map("costo_km") @db.Decimal(14, 2)
+  ingresoKm         Decimal?  @map("ingreso_km") @db.Decimal(14, 2)
+  calculadoEn       DateTime? @map("calculado_en") @db.Timestamptz
+  datosIncompletos  Boolean?  @default(false) @map("datos_incompletos")
+
+  viaje             Viaje     @relation(fields: [viajeId], references: [id])
+
+  @@map("indicadores_viaje")
+}
+
+model CierreFinanciero {
+  id                    BigInt    @id @default(autoincrement())
+  viajeId               BigInt    @unique @map("viaje_id")
+  cerradoPor            BigInt    @map("cerrado_por")
+  cerradoEn             DateTime  @default(now()) @map("cerrado_en") @db.Timestamptz
+  kmAlCierre            Decimal   @map("km_al_cierre") @db.Decimal(12, 1)
+  indicadoresSnapshot   Json      @map("indicadores_snapshot")
+  observaciones         String?   @db.Text
+
+  viaje                 Viaje     @relation(fields: [viajeId], references: [id])
+  usuario               Usuario   @relation(fields: [cerradoPor], references: [id])
+  reaperturas           ReaperturaAutorizada[]
+
+  @@map("cierres_financieros")
+}
+
+model ReaperturaAutorizada {
+  id                  BigInt    @id @default(autoincrement())
+  cierreId            BigInt    @map("cierre_id")
+  autorizadoPor       BigInt    @map("autorizado_por")
+  autorizadoEn        DateTime  @default(now()) @map("autorizado_en") @db.Timestamptz
+  motivo              String    @db.Text
+  camposModificados   Json      @map("campos_modificados")
+  recalculoDisparado  Boolean   @default(true) @map("recalculo_disparado")
+
+  cierre              CierreFinanciero @relation(fields: [cierreId], references: [id])
+  usuario             Usuario          @relation(fields: [autorizadoPor], references: [id])
+
+  @@map("reaperturas_autorizadas")
+}
+
+model PlanMantenimiento {
+  id                BigInt    @id @default(autoincrement())
+  vehiculoId        BigInt    @map("vehiculo_id")
+  nombreTarea       String    @map("nombre_tarea") @db.VarChar(120)
+  intervaloKm       Decimal?  @map("intervalo_km") @db.Decimal(10, 1)
+  intervaloDias     Int?      @map("intervalo_dias")
+  umbralAlertaPct   Int?      @default(80) @map("umbral_alerta_pct")
+  activo            Boolean   @default(true)
+
+  vehiculo          Vehiculo         @relation(fields: [vehiculoId], references: [id])
+  mantenimientos    Mantenimiento[]
+
+  @@map("planes_mantenimiento")
+}
+
+model Mantenimiento {
+  id              BigInt    @id @default(autoincrement())
+  planId          BigInt    @map("plan_id")
+  vehiculoId      BigInt    @map("vehiculo_id")
+  realizadoEn     DateTime  @default(now()) @map("realizado_en") @db.Timestamptz
+  kmAlMomento     Decimal   @map("km_al_momento") @db.Decimal(12, 1)
+  tipo            String?   @db.VarChar(50)
+  observaciones   String?   @db.Text
+  registradoPor   BigInt    @map("registrado_por")
+
+  plan            PlanMantenimiento @relation(fields: [planId], references: [id])
+  vehiculo        Vehiculo          @relation(fields: [vehiculoId], references: [id])
+  usuario         Usuario           @relation(fields: [registradoPor], references: [id])
+
+  @@map("mantenimientos")
+}
+
+model Alerta {
+  id            BigInt    @id @default(autoincrement())
+  tipo          String    @db.VarChar(30)
+  entidadTipo   String    @map("entidad_tipo") @db.VarChar(50)
+  entidadId     BigInt    @map("entidad_id")
+  estado        String    @default("PENDIENTE") @db.VarChar(20)
+  claveDedupe   String    @map("clave_dedupe") @db.VarChar(200)
+  generadaEn    DateTime  @default(now()) @map("generada_en") @db.Timestamptz
+  atendidaEn    DateTime? @map("atendida_en") @db.Timestamptz
+  atendidaPor   BigInt?   @map("atendida_por")
+
+  usuario       Usuario?  @relation(fields: [atendidaPor], references: [id])
+
+  @@map("alertas")
+}
+
+model Configuracion {
+  clave           String    @id @db.VarChar(100)
+  valor           Json
+  descripcion     String?   @db.Text
+  actualizadoPor  BigInt?   @map("actualizado_por")
+  actualizadoEn   DateTime? @map("actualizado_en") @db.Timestamptz
+
+  usuario         Usuario?  @relation(fields: [actualizadoPor], references: [id])
+
+  @@map("configuracion")
 }

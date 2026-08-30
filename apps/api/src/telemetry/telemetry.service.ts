@@ -1,13 +1,14 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { TelemetryMessageDto } from '@sctf/shared-types';
+import { TelemetryPositionDto } from './dto/telemetry.dto';
 
 @Injectable()
 export class TelemetryService {
+  private readonly logger = new Logger(TelemetryService.name);
+
   constructor(private prismaService: PrismaService) {}
 
-  async ingest(dto: TelemetryMessageDto) {
-    // 1. Find device to get associated vehicleId
+  async ingest(dto: TelemetryPositionDto) {
     const device = await this.prismaService.client.dispositivo.findUnique({
       where: { id: BigInt(dto.dispositivoId) },
     });
@@ -17,9 +18,28 @@ export class TelemetryService {
     }
 
     const vehiculoId = device.vehiculoId;
-
-    // 2. Save message
     const tDispositivoDate = new Date(dto.tDispositivo);
+
+    // Idempotencia: si el mensaje ya existe, retornar éxito sin duplicar
+    const existing = await this.prismaService.client.mensajeTelemetria.findFirst({
+      where: {
+        idMensaje: dto.idMensaje,
+        tDispositivo: tDispositivoDate,
+      },
+    });
+
+    if (existing) {
+      this.logger.debug(`Mensaje duplicado ignorado: ${dto.idMensaje}`);
+      return {
+        status: 'DUPLICADO',
+        idMensaje: dto.idMensaje,
+      };
+    }
+
+    // Validar calidad del dato antes de persistir
+    const resultado = this.evaluateQuality(dto);
+
+    // Guardar mensaje crudo
     const mensaje = await this.prismaService.client.mensajeTelemetria.create({
       data: {
         idMensaje: dto.idMensaje,
@@ -29,13 +49,14 @@ export class TelemetryService {
         lng: dto.lng,
         precisionM: dto.precisionM,
         nivelBateria: dto.nivelBateria,
-        payloadOriginal: dto.payloadOriginal || {},
-        resultado: 'VALIDO',
+        odometroReportadoKm: dto.odometroReportadoKm,
+        payloadOriginal: (dto.payloadOriginal || {}) as any,
+        resultado: resultado,
       },
     });
 
-    // 3. Upsert / Insert into posiciones (if vehicle is assigned)
-    if (vehiculoId) {
+    // Solo persistir posición si es válida y hay vehículo asignado
+    if (resultado === 'VALIDO' && vehiculoId) {
       await this.prismaService.client.posicion.upsert({
         where: {
           dispositivoId_tDispositivo: {
@@ -68,7 +89,7 @@ export class TelemetryService {
         },
       });
 
-      // Update device lastSeenAt
+      // Actualizar lastSeenAt del dispositivo
       await this.prismaService.client.dispositivo.update({
         where: { id: BigInt(dto.dispositivoId) },
         data: { lastSeenAt: new Date() },
@@ -76,8 +97,25 @@ export class TelemetryService {
     }
 
     return {
-      status: 'SUCCESS',
+      status: resultado,
       idMensaje: mensaje.idMensaje,
+    };
+  }
+
+  async ingestBatch(dtos: TelemetryPositionDto[]) {
+    const results = await Promise.allSettled(
+      dtos.map((dto) => this.ingest(dto)),
+    );
+
+    return {
+      total: dtos.length,
+      successful: results.filter((r) => r.status === 'fulfilled').length,
+      failed: results.filter((r) => r.status === 'rejected').length,
+      results: results.map((r, i) => ({
+        idMensaje: dtos[i].idMensaje,
+        status: r.status === 'fulfilled' ? r.value.status : 'ERROR',
+        error: r.status === 'rejected' ? r.reason?.message : undefined,
+      })),
     };
   }
 
@@ -102,5 +140,45 @@ export class TelemetryService {
       rumbo: pos.rumbo,
       nivelBateria: pos.nivelBateria,
     };
+  }
+
+  async getPositionHistory(vehiculoId: number, limit = 50, offset = 0) {
+    const positions = await this.prismaService.client.posicion.findMany({
+      where: { vehiculoId: BigInt(vehiculoId) },
+      orderBy: { tDispositivo: 'desc' },
+      take: limit,
+      skip: offset,
+    });
+
+    return positions.map((pos) => ({
+      vehiculoId: pos.vehiculoId.toString(),
+      dispositivoId: pos.dispositivoId.toString(),
+      lat: pos.lat,
+      lng: pos.lng,
+      precisionM: pos.precisionM.toNumber(),
+      tDispositivo: pos.tDispositivo.toISOString(),
+      velocidadKmh: pos.velocidadKmh ? pos.velocidadKmh.toNumber() : undefined,
+      rumbo: pos.rumbo,
+      nivelBateria: pos.nivelBateria,
+    }));
+  }
+
+  private evaluateQuality(dto: TelemetryPositionDto): string {
+    // Precisión GPS excesiva (> 50m por defecto)
+    if (dto.precisionM > 50) {
+      return 'INVALIDO';
+    }
+
+    // Velocidad irrazonable (> 160 km/h)
+    if (dto.velocidadKmh !== undefined && dto.velocidadKmh > 160) {
+      return 'INVALIDO';
+    }
+
+    // Coordenadas en (0,0) probablemente son errores
+    if (dto.lat === 0 && dto.lng === 0) {
+      return 'INVALIDO';
+    }
+
+    return 'VALIDO';
   }
 }

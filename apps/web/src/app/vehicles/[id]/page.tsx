@@ -1,20 +1,22 @@
 import Link from 'next/link';
 import { fetchVehicle, fetchLatestTelemetry } from '@/lib/api';
 import { Truck, MapPin, Gauge, Battery, ArrowLeft } from 'lucide-react';
+import { Map } from '@/components/map';
 
-export default async function VehicleDetailPage({ params }: { params: { id: string } }) {
+export default async function VehicleDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const resolvedParams = await params;
   let vehicle = null;
   let telemetry = null;
   let errorMsg = null;
 
   try {
-    vehicle = await fetchVehicle(params.id);
+    vehicle = await fetchVehicle(resolvedParams.id);
   } catch (e) {
     errorMsg = 'Vehículo no encontrado';
   }
 
   try {
-    telemetry = await fetchLatestTelemetry(params.id);
+    telemetry = await fetchLatestTelemetry(resolvedParams.id);
   } catch (e) {
     // telemetry might be empty if no GPS reported yet
   }
@@ -29,6 +31,17 @@ export default async function VehicleDetailPage({ params }: { params: { id: stri
       </div>
     );
   }
+
+  const markers = telemetry
+    ? [
+        {
+          id: vehicle.placa,
+          lng: telemetry.lng,
+          lat: telemetry.lat,
+          label: `${vehicle.placa} - ${vehicle.marca} ${vehicle.modelo}`,
+        },
+      ]
+    : [];
 
   return (
     <div className="flex min-h-screen flex-col bg-slate-50">
@@ -118,25 +131,20 @@ export default async function VehicleDetailPage({ params }: { params: { id: stri
             <span>Mapa en Tiempo Real</span>
             <span className="text-xs text-slate-500 font-normal">Mapbox GL / TimescaleDB Position</span>
           </div>
-          <div className="flex-1 min-h-[400px] bg-slate-100 flex items-center justify-center relative">
+          <div className="flex-1 min-h-[400px]">
             {telemetry ? (
-              <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-blue-50/50">
-                <div className="w-16 h-16 bg-blue-600 text-white rounded-full flex items-center justify-center shadow-lg mb-4 animate-pulse">
-                  🚚
-                </div>
-                <h3 className="text-lg font-bold text-slate-800">Posición GPS Activa</h3>
-                <p className="text-sm text-slate-600 mt-1">
-                  Coordenadas: <span className="font-mono font-semibold">{telemetry.lat}, {telemetry.lng}</span>
-                </p>
-                <p className="text-xs text-slate-400 mt-2">
-                  (Integrado con Mapbox GL JS en despliegue completo)
-                </p>
-              </div>
+              <Map
+                center={[telemetry.lng, telemetry.lat]}
+                zoom={15}
+                markers={markers}
+              />
             ) : (
-              <div className="text-center p-6 text-slate-500">
-                <MapPin className="h-10 w-10 mx-auto text-slate-300 mb-2" />
-                <p className="font-medium">Sin señal GPS reciente</p>
-                <p className="text-xs text-slate-400 mt-1">Envíe un payload a POST /telemetry para ver la posición en el mapa.</p>
+              <div className="w-full h-full bg-slate-100 flex items-center justify-center">
+                <div className="text-center p-6 text-slate-500">
+                  <MapPin className="h-10 w-10 mx-auto text-slate-300 mb-2" />
+                  <p className="font-medium">Sin señal GPS reciente</p>
+                  <p className="text-xs text-slate-400 mt-1">Envíe un payload a POST /api/v1/telemetry/positions para ver la posición en el mapa.</p>
+                </div>
               </div>
             )}
           </div>
