@@ -3,6 +3,7 @@ import { ApiTags, ApiOperation, ApiResponse, ApiQuery } from '@nestjs/swagger';
 import { MaintenanceService } from './maintenance.service';
 import { CreateMaintenancePlanSchema, RegisterMaintenanceSchema } from './dto/maintenance.dto';
 import { ZodError } from 'zod';
+import { ParseBigIntIdPipe } from '../common/pipes/parse-bigint-id.pipe';
 
 @ApiTags('maintenance')
 @Controller('maintenance')
@@ -14,7 +15,8 @@ export class MaintenanceController {
   @ApiQuery({ name: 'vehiculoId', required: false, type: Number })
   @ApiResponse({ status: 200, description: 'List of maintenance plans' })
   async getPlans(@Query('vehiculoId') vehiculoId?: string) {
-    return this.maintenanceService.getPlans(vehiculoId ? Number(vehiculoId) : undefined);
+    if (vehiculoId !== undefined && !/^[1-9]\d*$/.test(vehiculoId)) throw new BadRequestException('vehiculoId debe ser un entero decimal positivo');
+    return this.maintenanceService.getPlans(vehiculoId ? BigInt(vehiculoId) : undefined);
   }
 
   @Post('plans')
@@ -36,8 +38,8 @@ export class MaintenanceController {
   @ApiOperation({ summary: 'Get maintenance history for a vehicle' })
   @ApiQuery({ name: 'limit', required: false, type: Number })
   @ApiResponse({ status: 200, description: 'Maintenance history' })
-  async getHistory(@Param('id') id: string, @Query('limit') limit?: string) {
-    return this.maintenanceService.getMaintenanceHistory(Number(id), limit ? Number(limit) : 20);
+  async getHistory(@Param('id', ParseBigIntIdPipe) id: bigint, @Query('limit') limit?: string) {
+    return this.maintenanceService.getMaintenanceHistory(id, limit);
   }
 
   @Post('register')
@@ -47,7 +49,7 @@ export class MaintenanceController {
     try {
       const dto = RegisterMaintenanceSchema.parse(body);
       // TODO: obtener userId del token JWT
-      return this.maintenanceService.registerMaintenance(dto, 1);
+      return this.maintenanceService.registerMaintenance(dto, 1n);
     } catch (error) {
       if (error instanceof ZodError) {
         throw new BadRequestException({ message: 'Validación fallida', errors: error.issues });
@@ -67,8 +69,8 @@ export class MaintenanceController {
   @Post('alerts/:id/attend')
   @ApiOperation({ summary: 'Attend an alert' })
   @ApiResponse({ status: 200, description: 'Alert attended' })
-  async attendAlert(@Param('id') id: string) {
+  async attendAlert(@Param('id', ParseBigIntIdPipe) id: bigint) {
     // TODO: obtener userId del token JWT
-    return this.maintenanceService.attendAlert(Number(id), 1);
+    return this.maintenanceService.attendAlert(id, 1n);
   }
 }

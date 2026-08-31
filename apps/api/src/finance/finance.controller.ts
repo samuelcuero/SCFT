@@ -3,6 +3,7 @@ import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { FinanceService } from './finance.service';
 import { CreateExpenseSchema, CreateIncomeSchema, CloseTripFinanciallySchema } from './dto/finance.dto';
 import { ZodError } from 'zod';
+import { ParseBigIntIdPipe } from '../common/pipes/parse-bigint-id.pipe';
 
 @ApiTags('finance')
 @Controller('finance')
@@ -23,7 +24,7 @@ export class FinanceController {
     try {
       const dto = CreateExpenseSchema.parse(body);
       // TODO: obtener userId del token JWT
-      return this.financeService.createExpense(dto, 1);
+      return this.financeService.createExpense(dto, 1n);
     } catch (error) {
       if (error instanceof ZodError) {
         throw new BadRequestException({ message: 'Validación fallida', errors: error.issues });
@@ -39,7 +40,7 @@ export class FinanceController {
     try {
       const dto = CreateIncomeSchema.parse(body);
       // TODO: obtener userId del token JWT
-      return this.financeService.createIncome(dto, 1);
+      return this.financeService.createIncome(dto, 1n);
     } catch (error) {
       if (error instanceof ZodError) {
         throw new BadRequestException({ message: 'Validación fallida', errors: error.issues });
@@ -51,18 +52,18 @@ export class FinanceController {
   @Get('trips/:id')
   @ApiOperation({ summary: 'Get financial summary for a trip' })
   @ApiResponse({ status: 200, description: 'Financial summary' })
-  async getTripFinancials(@Param('id') id: string) {
-    return this.financeService.getTripFinancials(Number(id));
+  async getTripFinancials(@Param('id', ParseBigIntIdPipe) id: bigint) {
+    return this.financeService.getTripFinancials(id);
   }
 
   @Post('trips/:id/close')
   @ApiOperation({ summary: 'Close a trip financially' })
   @ApiResponse({ status: 201, description: 'Trip closed financially' })
-  async closeTrip(@Param('id') id: string, @Body() body: unknown) {
+  async closeTrip(@Param('id', ParseBigIntIdPipe) id: bigint, @Body() body: unknown) {
     try {
       const dto = CloseTripFinanciallySchema.parse(body);
       // TODO: obtener userId del token JWT
-      return this.financeService.closeTripFinancially(Number(id), dto, 1);
+      return this.financeService.closeTripFinancially(id, dto, 1n);
     } catch (error) {
       if (error instanceof ZodError) {
         throw new BadRequestException({ message: 'Validación fallida', errors: error.issues });
@@ -74,8 +75,8 @@ export class FinanceController {
   @Post('trips/:id/reopen')
   @ApiOperation({ summary: 'Reopen a financially closed trip' })
   @ApiResponse({ status: 201, description: 'Trip reopened' })
-  async reopenTrip(@Param('id') id: string, @Body('motivo') motivo: string) {
+  async reopenTrip(@Param('id', ParseBigIntIdPipe) id: bigint, @Body('motivo') motivo: string) {
     // TODO: obtener userId del token JWT
-    return this.financeService.reopenTrip(Number(id), motivo, 1);
+    return this.financeService.reopenTrip(id, motivo, 1n);
   }
 }

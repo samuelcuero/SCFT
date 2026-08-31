@@ -1,13 +1,14 @@
 import Link from 'next/link';
-import { fetchVehicles } from '@/lib/api';
+import { fetchVehicles, type Vehicle } from '@/lib/api';
 import { Truck, ChevronRight } from 'lucide-react';
 
 export default async function VehiclesPage() {
-  let vehicles = [];
+  let vehicles: Vehicle[] = [];
+  let loadError: string | null = null;
   try {
     vehicles = await fetchVehicles();
-  } catch (e) {
-    console.error(e);
+  } catch {
+    loadError = 'No fue posible conectar con la API de SCTF. Verifique que esté iniciada y que MANAGEMENT_API_KEY coincida.';
   }
 
   return (
@@ -21,12 +22,14 @@ export default async function VehiclesPage() {
         </div>
       </header>
 
-      <main className="flex-1 p-8 max-w-6xl mx-auto w-full">
+      <main id="main-content" className="flex-1 p-8 max-w-6xl mx-auto w-full">
         <div className="flex justify-between items-center mb-6">
           <h1 className="text-2xl font-bold">Directorio de Vehículos</h1>
         </div>
 
-        {vehicles.length === 0 ? (
+        {loadError ? (
+          <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-6 text-red-900">{loadError}</div>
+        ) : vehicles.length === 0 ? (
           <div className="bg-white p-8 rounded-xl border text-center">
             <p className="text-slate-500">No hay vehículos registrados en la base de datos todavía.</p>
             <p className="text-xs text-slate-400 mt-2">Puedes insertar un vehículo de prueba usando Prisma Studio o la API.</p>
@@ -45,7 +48,7 @@ export default async function VehiclesPage() {
                 </tr>
               </thead>
               <tbody className="divide-y text-sm">
-                {vehicles.map((v: any) => (
+                {vehicles.map((v) => (
                   <tr key={v.id} className="hover:bg-slate-50 transition-colors">
                     <td className="p-4 font-bold">{v.placa}</td>
                     <td className="p-4">{v.marca} {v.modelo} ({v.anio})</td>

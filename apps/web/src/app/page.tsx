@@ -17,7 +17,7 @@ export default function Home() {
         </nav>
       </header>
 
-      <main className="flex-1 p-8 max-w-6xl mx-auto w-full">
+      <main id="main-content" className="flex-1 p-8 max-w-6xl mx-auto w-full">
         <div className="mb-8">
           <h1 className="text-3xl font-bold tracking-tight">Torre de Control SCTF</h1>
           <p className="text-slate-500 mt-1">

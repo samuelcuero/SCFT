@@ -24,14 +24,16 @@ export function Map({
 }: MapProps) {
   const mapContainer = useRef<HTMLDivElement>(null);
   const map = useRef<mapboxgl.Map | null>(null);
+  const mapMarkers = useRef<mapboxgl.Marker[]>([]);
   const [loaded, setLoaded] = useState(false);
+  const [configurationError, setConfigurationError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!mapContainer.current) return;
 
     const token = process.env.NEXT_PUBLIC_MAPBOX_TOKEN;
     if (!token) {
-      console.warn('Mapbox token not configured');
+      setConfigurationError('El mapa no está disponible porque falta NEXT_PUBLIC_MAPBOX_TOKEN.');
       return;
     }
 
@@ -49,33 +51,40 @@ export function Map({
     });
 
     return () => {
+      mapMarkers.current.forEach((marker) => marker.remove());
+      mapMarkers.current = [];
       map.current?.remove();
+      map.current = null;
     };
   }, []);
 
   useEffect(() => {
     if (!map.current || !loaded) return;
 
-    markers.forEach((marker) => {
+    mapMarkers.current.forEach((marker) => marker.remove());
+    mapMarkers.current = markers.map((marker) => {
       const el = document.createElement('div');
-      el.className = 'marker';
-      el.style.width = '20px';
-      el.style.height = '20px';
-      el.style.borderRadius = '50%';
-      el.style.backgroundColor = '#3b82f6';
-      el.style.border = '2px solid white';
-      el.style.cursor = 'pointer';
+      el.className = 'h-5 w-5 cursor-pointer rounded-full border-2 border-white bg-blue-600 shadow';
+      el.setAttribute('aria-label', marker.label || marker.id);
 
-      new mapboxgl.Marker(el)
+      const popupContent = document.createElement('p');
+      popupContent.className = 'font-semibold';
+      popupContent.textContent = marker.label || marker.id;
+      return new mapboxgl.Marker(el)
         .setLngLat([marker.lng, marker.lat])
-        .setPopup(
-          new mapboxgl.Popup({ offset: 25 }).setHTML(
-            `<p class="font-semibold">${marker.label || marker.id}</p>`,
-          ),
-        )
+        .setPopup(new mapboxgl.Popup({ offset: 25 }).setDOMContent(popupContent))
         .addTo(map.current!);
     });
   }, [markers, loaded]);
+
+  useEffect(() => {
+    if (!map.current || !loaded) return;
+    map.current.easeTo({ center, zoom, duration: 500 });
+  }, [center, zoom, loaded]);
+
+  if (configurationError) {
+    return <div role="alert" className="flex min-h-[400px] items-center justify-center bg-slate-100 p-6 text-center text-sm text-slate-700">{configurationError}</div>;
+  }
 
   return (
     <div

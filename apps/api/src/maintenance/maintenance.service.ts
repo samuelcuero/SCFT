@@ -8,8 +8,8 @@ export class MaintenanceService {
 
   constructor(private prisma: PrismaService) {}
 
-  async getPlans(vehiculoId?: number) {
-    const where = vehiculoId ? { vehiculoId: BigInt(vehiculoId), activo: true } : { activo: true };
+  async getPlans(vehiculoId?: bigint) {
+    const where = vehiculoId ? { vehiculoId, activo: true } : { activo: true };
     const plans = await this.prisma.client.planMantenimiento.findMany({
       where,
       include: {
@@ -47,7 +47,7 @@ export class MaintenanceService {
     return this.serializePlan(plan);
   }
 
-  async registerMaintenance(dto: RegisterMaintenanceDto, registradoPor: number) {
+  async registerMaintenance(dto: RegisterMaintenanceDto, registradoPor: bigint) {
     const plan = await this.prisma.client.planMantenimiento.findUnique({
       where: { id: BigInt(dto.planId) },
     });
@@ -63,7 +63,7 @@ export class MaintenanceService {
         kmAlMomento: dto.kmAlMomento,
         tipo: dto.tipo,
         observaciones: dto.observaciones,
-        registradoPor: BigInt(registradoPor),
+        registradoPor,
       },
     });
 
@@ -71,9 +71,10 @@ export class MaintenanceService {
     return this.serializeMaintenance(mantenimiento);
   }
 
-  async getMaintenanceHistory(vehiculoId: number, limit = 20) {
+  async getMaintenanceHistory(vehiculoId: bigint, limitValue?: string) {
+    const limit = limitValue && /^\d+$/.test(limitValue) ? Math.min(Math.max(Number(limitValue), 1), 100) : 20;
     const mantenimientos = await this.prisma.client.mantenimiento.findMany({
-      where: { vehiculoId: BigInt(vehiculoId) },
+      where: { vehiculoId },
       include: {
         plan: { select: { id: true, nombreTarea: true } },
       },
@@ -100,9 +101,9 @@ export class MaintenanceService {
     }));
   }
 
-  async attendAlert(alertId: number, userId: number) {
+  async attendAlert(alertId: bigint, userId: bigint) {
     const alerta = await this.prisma.client.alerta.findUnique({
-      where: { id: BigInt(alertId) },
+      where: { id: alertId },
     });
 
     if (!alerta) {
@@ -114,11 +115,11 @@ export class MaintenanceService {
     }
 
     return this.prisma.client.alerta.update({
-      where: { id: BigInt(alertId) },
+      where: { id: alertId },
       data: {
         estado: 'ATENDIDA',
         atendidaEn: new Date(),
-        atendidaPor: BigInt(userId),
+        atendidaPor: userId,
       },
     });
   }

@@ -1,6 +1,5 @@
 export interface TelemetryMessageDto {
   idMensaje: string;
-  dispositivoId: number;
   tDispositivo: string; // ISO string
   lat: number;
   lng: number;
@@ -10,12 +9,12 @@ export interface TelemetryMessageDto {
   altitudM?: number;
   movimiento?: boolean;
   nivelBateria?: number;
-  payloadOriginal?: Record<string, any>;
+  payloadOriginal?: Record<string, unknown>;
 }
 
 export interface LatestPositionDto {
-  vehiculoId: number;
-  dispositivoId: number;
+  vehiculoId: string;
+  dispositivoId: string;
   lat: number;
   lng: number;
   tDispositivo: string;

@@ -1,23 +1,48 @@
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4001/api/v1';
 
-export async function fetchVehicles() {
-  try {
-    const res = await fetch(`${API_URL}/vehicles`, { next: { revalidate: 0 } });
-    if (!res.ok) return [];
-    return res.json();
-  } catch (e) {
-    return [];
-  }
+export interface Vehicle {
+  id: string;
+  placa: string;
+  marca: string;
+  modelo: string;
+  tipo: string;
+  anio: number;
+  odometroActualKm: number;
+  estado: 'DISPONIBLE' | 'EN_RUTA' | 'EN_MANTENIMIENTO' | 'FUERA_SERVICIO';
 }
 
-export async function fetchVehicle(id: string) {
-  const res = await fetch(`${API_URL}/vehicles/${id}`, { next: { revalidate: 0 } });
-  if (!res.ok) throw new Error('Error al cargar el vehículo');
+export interface LatestTelemetry {
+  vehiculoId: string;
+  dispositivoId: string;
+  lat: number;
+  lng: number;
+  precisionM: number;
+  tDispositivo: string;
+  tRecepcion: string;
+  freshness: 'CURRENT' | 'STALE' | 'OFFLINE';
+  velocidadKmh?: number;
+  nivelBateria?: number;
+}
+
+function managementHeaders(): HeadersInit {
+  const token = process.env.MANAGEMENT_API_KEY;
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
+async function apiFetch(path: string) {
+  const res = await fetch(`${API_URL}${path}`, { cache: 'no-store', headers: managementHeaders() });
+  if (!res.ok) throw new Error(`SCTF API respondió ${res.status}`);
   return res.json();
 }
 
-export async function fetchLatestTelemetry(vehiculoId: string) {
-  const res = await fetch(`${API_URL}/telemetry/vehicles/${vehiculoId}/latest`, { next: { revalidate: 0 } });
-  if (!res.ok) throw new Error('No hay posición reciente');
-  return res.json();
+export async function fetchVehicles(): Promise<Vehicle[]> {
+  return apiFetch('/vehicles');
+}
+
+export async function fetchVehicle(id: string): Promise<Vehicle> {
+  return apiFetch(`/vehicles/${id}`);
+}
+
+export async function fetchLatestTelemetry(vehiculoId: string): Promise<LatestTelemetry> {
+  return apiFetch(`/telemetry/vehicles/${vehiculoId}/latest`);
 }

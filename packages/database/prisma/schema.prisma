@@ -74,7 +74,7 @@ model RolPermiso {
 
 model Vehiculo {
   id                  BigInt               @id @default(autoincrement())
-  placa               String               @db.VarChar(20)
+  placa               String               @unique @db.VarChar(20)
   marca               String               @db.VarChar(80)
   modelo              String               @db.VarChar(80)
   tipo                String               @db.VarChar(40)
@@ -92,6 +92,7 @@ model Vehiculo {
   viajes              Viaje[]
   posiciones          Posicion[]
   kilometrajeFuentes  KilometrajeFuente[]
+  conciliacionesKm    ConciliacionKm[]
   gastosFijos         GastoFijo[]
   planesMantenimiento PlanMantenimiento[]
   mantenimientos      Mantenimiento[]
@@ -121,7 +122,7 @@ model Dispositivo {
   fabricante       String      @default("SCTF") @map("fabricante") @db.VarChar(50)
   modelo           String      @default("Mobile App") @db.VarChar(50)
   serie            String      @unique @db.VarChar(100)
-  credencialHash   String      @map("credencial_hash") @db.VarChar(255)
+  credencialHash   String      @unique @map("credencial_hash") @db.VarChar(255)
   activo           Boolean     @default(true)
   vehiculoId       BigInt?     @unique @map("vehiculo_id")
   conductorId      BigInt?     @unique @map("conductor_id")
@@ -133,6 +134,7 @@ model Dispositivo {
   mensajes         MensajeTelemetria[]
   posiciones       Posicion[]
   eventos          EventoTelemetria[]
+  clavesIngesta    ClaveIngestaTelemetria[]
 
   @@map("dispositivos")
 }
@@ -146,6 +148,10 @@ model MensajeTelemetria {
   lat                 Float?      @db.DoublePrecision
   lng                 Float?      @db.DoublePrecision
   precisionM          Decimal?    @map("precision_m") @db.Decimal(5, 1)
+  velocidadKmh        Decimal?    @map("velocidad_kmh") @db.Decimal(5, 1)
+  rumbo               Int?        @db.SmallInt
+  altitudM            Decimal?    @map("altitud_m") @db.Decimal(7, 1)
+  movimiento          Boolean?
   nivelBateria        Int?        @map("nivel_bateria") @db.SmallInt
   odometroReportadoKm Decimal?    @map("odometro_reportado_km") @db.Decimal(12, 1)
   payloadOriginal     Json?       @map("payload_original")
@@ -156,6 +162,17 @@ model MensajeTelemetria {
 
   @@id([id, tRecepcion])
   @@map("mensajes_telemetria")
+}
+
+model ClaveIngestaTelemetria {
+  idMensaje       String      @id @map("id_mensaje") @db.VarChar(64)
+  dispositivoId  BigInt      @map("dispositivo_id")
+  creadoEn        DateTime    @default(now()) @map("creado_en") @db.Timestamptz
+
+  dispositivo     Dispositivo @relation(fields: [dispositivoId], references: [id])
+
+  @@index([dispositivoId, creadoEn])
+  @@map("claves_ingesta_telemetria")
 }
 
 model Posicion {
@@ -232,6 +249,24 @@ model KilometrajeFuente {
   vehiculo             Vehiculo    @relation(fields: [vehiculoId], references: [id])
 
   @@map("kilometraje_fuentes")
+}
+
+model ConciliacionKm {
+  id                   BigInt    @id @default(autoincrement())
+  vehiculoId           BigInt    @map("vehiculo_id")
+  fechaConciliacion    DateTime  @default(now()) @map("fecha_conciliacion") @db.Timestamptz
+  kmOficialAnterior    Decimal   @map("km_oficial_anterior") @db.Decimal(12, 1)
+  kmOficialNuevo       Decimal   @map("km_oficial_nuevo") @db.Decimal(12, 1)
+  fuentesConsideradas  Json      @map("fuentes_consideradas")
+  reglaAplicada        String    @map("regla_aplicada") @db.VarChar(50)
+  discrepanciaKm       Decimal?  @map("discrepancia_km") @db.Decimal(12, 1)
+  resueltoPor          BigInt    @map("resuelto_por")
+  observaciones        String?   @db.Text
+
+  vehiculo             Vehiculo  @relation(fields: [vehiculoId], references: [id])
+
+  @@index([vehiculoId, fechaConciliacion])
+  @@map("conciliaciones_km")
 }
 
 model Auditoria {

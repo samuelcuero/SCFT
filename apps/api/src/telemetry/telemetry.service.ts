@@ -1,6 +1,9 @@
-import { Injectable, NotFoundException, Logger } from '@nestjs/common';
+import { Injectable, NotFoundException, Logger, UnauthorizedException, BadRequestException } from '@nestjs/common';
+import { createHash } from 'node:crypto';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { TelemetryPositionDto } from './dto/telemetry.dto';
+import { evaluateTelemetryQuality, haversineMeters } from './telemetry-quality';
 
 @Injectable()
 export class TelemetryService {
@@ -8,103 +11,87 @@ export class TelemetryService {
 
   constructor(private prismaService: PrismaService) {}
 
-  async ingest(dto: TelemetryPositionDto) {
-    const device = await this.prismaService.client.dispositivo.findUnique({
-      where: { id: BigInt(dto.dispositivoId) },
-    });
-
-    if (!device) {
-      throw new NotFoundException(`Dispositivo ${dto.dispositivoId} no encontrado`);
-    }
-
-    const vehiculoId = device.vehiculoId;
+  async ingest(deviceKey: string | undefined, dto: TelemetryPositionDto) {
+    const device = await this.authenticateDevice(deviceKey);
+    const dispositivoId = device.id;
+    const receivedAt = new Date();
     const tDispositivoDate = new Date(dto.tDispositivo);
+    const resultado = evaluateTelemetryQuality(dto);
 
-    // Idempotencia: si el mensaje ya existe, retornar éxito sin duplicar
-    const existing = await this.prismaService.client.mensajeTelemetria.findFirst({
-      where: {
-        idMensaje: dto.idMensaje,
-        tDispositivo: tDispositivoDate,
-      },
-    });
+    try {
+      const duplicate = await this.prismaService.client.$transaction(async (tx) => {
+        const keys = await tx.$queryRaw<Array<{ id_mensaje: string }>>(Prisma.sql`
+          INSERT INTO claves_ingesta_telemetria (id_mensaje, dispositivo_id)
+          VALUES (${dto.idMensaje}, ${dispositivoId})
+          ON CONFLICT (id_mensaje) DO NOTHING
+          RETURNING id_mensaje
+        `);
+        if (keys.length === 0) return true;
 
-    if (existing) {
-      this.logger.debug(`Mensaje duplicado ignorado: ${dto.idMensaje}`);
-      return {
-        status: 'DUPLICADO',
-        idMensaje: dto.idMensaje,
-      };
+        await tx.$executeRaw(Prisma.sql`
+          INSERT INTO mensajes_telemetria (
+            id_mensaje, dispositivo_id, t_dispositivo, t_recepcion, lat, lng,
+            precision_m, velocidad_kmh, rumbo, altitud_m, movimiento,
+            nivel_bateria, odometro_reportado_km, payload_original, resultado
+          ) VALUES (
+            ${dto.idMensaje}, ${dispositivoId}, ${tDispositivoDate}, ${receivedAt}, ${dto.lat}, ${dto.lng},
+            ${dto.precisionM}, ${dto.velocidadKmh ?? null}, ${dto.rumbo ?? null}, ${dto.altitudM ?? null},
+            ${dto.movimiento ?? null}, ${dto.nivelBateria ?? null}, ${dto.odometroReportadoKm ?? null},
+            ${JSON.stringify(dto.payloadOriginal ?? {})}::jsonb, ${resultado}
+          )
+        `);
+
+        if (resultado === 'VALIDO' && device.vehiculoId) {
+          await tx.posicion.upsert({
+            where: { dispositivoId_tDispositivo: { dispositivoId, tDispositivo: tDispositivoDate } },
+            update: {},
+            create: {
+              dispositivoId,
+              vehiculoId: device.vehiculoId,
+              tDispositivo: tDispositivoDate,
+              tRecepcion: receivedAt,
+              lat: dto.lat,
+              lng: dto.lng,
+              precisionM: dto.precisionM,
+              velocidadKmh: dto.velocidadKmh,
+              rumbo: dto.rumbo,
+              altitudM: dto.altitudM,
+              movimiento: dto.movimiento,
+              nivelBateria: dto.nivelBateria,
+            },
+          });
+        }
+
+        await tx.dispositivo.update({
+          where: { id: dispositivoId },
+          data: { lastSeenAt: receivedAt },
+        });
+        return false;
+      });
+      if (duplicate) return { status: 'DUPLICADO', idMensaje: dto.idMensaje };
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        this.logger.debug(`Mensaje duplicado ignorado: ${dto.idMensaje}`);
+        return { status: 'DUPLICADO', idMensaje: dto.idMensaje };
+      }
+      throw error;
     }
 
-    // Validar calidad del dato antes de persistir
-    const resultado = this.evaluateQuality(dto);
-
-    // Guardar mensaje crudo
-    const mensaje = await this.prismaService.client.mensajeTelemetria.create({
-      data: {
-        idMensaje: dto.idMensaje,
-        dispositivoId: BigInt(dto.dispositivoId),
-        tDispositivo: tDispositivoDate,
-        lat: dto.lat,
-        lng: dto.lng,
-        precisionM: dto.precisionM,
-        nivelBateria: dto.nivelBateria,
-        odometroReportadoKm: dto.odometroReportadoKm,
-        payloadOriginal: (dto.payloadOriginal || {}) as any,
-        resultado: resultado,
-      },
-    });
-
-    // Solo persistir posición si es válida y hay vehículo asignado
-    if (resultado === 'VALIDO' && vehiculoId) {
-      await this.prismaService.client.posicion.upsert({
-        where: {
-          dispositivoId_tDispositivo: {
-            dispositivoId: BigInt(dto.dispositivoId),
-            tDispositivo: tDispositivoDate,
-          },
-        },
-        update: {
-          lat: dto.lat,
-          lng: dto.lng,
-          precisionM: dto.precisionM,
-          velocidadKmh: dto.velocidadKmh,
-          rumbo: dto.rumbo,
-          altitudM: dto.altitudM,
-          movimiento: dto.movimiento,
-          nivelBateria: dto.nivelBateria,
-        },
-        create: {
-          dispositivoId: BigInt(dto.dispositivoId),
-          vehiculoId: vehiculoId,
-          tDispositivo: tDispositivoDate,
-          lat: dto.lat,
-          lng: dto.lng,
-          precisionM: dto.precisionM,
-          velocidadKmh: dto.velocidadKmh,
-          rumbo: dto.rumbo,
-          altitudM: dto.altitudM,
-          movimiento: dto.movimiento,
-          nivelBateria: dto.nivelBateria,
-        },
-      });
-
-      // Actualizar lastSeenAt del dispositivo
-      await this.prismaService.client.dispositivo.update({
-        where: { id: BigInt(dto.dispositivoId) },
-        data: { lastSeenAt: new Date() },
-      });
-    }
-
-    return {
-      status: resultado,
-      idMensaje: mensaje.idMensaje,
-    };
+    return { status: resultado, idMensaje: dto.idMensaje, acceptedAt: receivedAt.toISOString() };
   }
 
-  async ingestBatch(dtos: TelemetryPositionDto[]) {
+  private async authenticateDevice(deviceKey: string | undefined) {
+    if (!deviceKey) throw new UnauthorizedException('Falta la cabecera X-Device-Key');
+    const digest = createHash('sha256').update(deviceKey).digest('hex');
+    const device = await this.prismaService.client.dispositivo.findFirst({ where: { credencialHash: digest } });
+
+    if (!device?.activo) throw new UnauthorizedException('Credencial de dispositivo inválida o revocada');
+    return device;
+  }
+
+  async ingestBatch(deviceKey: string | undefined, dtos: TelemetryPositionDto[]) {
     const results = await Promise.allSettled(
-      dtos.map((dto) => this.ingest(dto)),
+      dtos.map((dto) => this.ingest(deviceKey, dto)),
     );
 
     return {
@@ -119,9 +106,9 @@ export class TelemetryService {
     };
   }
 
-  async getLatestPosition(vehiculoId: number) {
+  async getLatestPosition(vehiculoId: bigint) {
     const pos = await this.prismaService.client.posicion.findFirst({
-      where: { vehiculoId: BigInt(vehiculoId) },
+      where: { vehiculoId },
       orderBy: { tDispositivo: 'desc' },
     });
 
@@ -129,6 +116,7 @@ export class TelemetryService {
       throw new NotFoundException(`No hay posiciones registradas para el vehículo ${vehiculoId}`);
     }
 
+    const ageMs = Date.now() - pos.tRecepcion.getTime();
     return {
       vehiculoId: pos.vehiculoId.toString(),
       dispositivoId: pos.dispositivoId.toString(),
@@ -136,49 +124,81 @@ export class TelemetryService {
       lng: pos.lng,
       precisionM: pos.precisionM.toNumber(),
       tDispositivo: pos.tDispositivo.toISOString(),
+      tRecepcion: pos.tRecepcion.toISOString(),
+      quality: 'VALIDO',
+      freshness: ageMs <= 60_000 ? 'CURRENT' : ageMs <= 5 * 60_000 ? 'STALE' : 'OFFLINE',
       velocidadKmh: pos.velocidadKmh ? pos.velocidadKmh.toNumber() : undefined,
       rumbo: pos.rumbo,
       nivelBateria: pos.nivelBateria,
     };
   }
 
-  async getPositionHistory(vehiculoId: number, limit = 50, offset = 0) {
+  async getPositionHistory(vehiculoId: bigint, limitValue?: string, cursor?: string, from?: string, to?: string) {
+    const limit = this.parseBoundedInteger(limitValue, 50, 1, 200, 'limit');
+    const fromDate = this.parseDate(from, 'from');
+    const toDate = this.parseDate(to, 'to');
+    const cursorDate = this.parseDate(cursor, 'cursor');
     const positions = await this.prismaService.client.posicion.findMany({
-      where: { vehiculoId: BigInt(vehiculoId) },
+      where: {
+        vehiculoId,
+        tDispositivo: {
+          gte: fromDate,
+          lte: toDate,
+          lt: cursorDate,
+        },
+      },
       orderBy: { tDispositivo: 'desc' },
-      take: limit,
-      skip: offset,
+      take: limit + 1,
     });
 
-    return positions.map((pos) => ({
+    const hasMore = positions.length > limit;
+    const page = hasMore ? positions.slice(0, limit) : positions;
+    const items = page.map((pos) => ({
       vehiculoId: pos.vehiculoId.toString(),
       dispositivoId: pos.dispositivoId.toString(),
       lat: pos.lat,
       lng: pos.lng,
       precisionM: pos.precisionM.toNumber(),
       tDispositivo: pos.tDispositivo.toISOString(),
+      tRecepcion: pos.tRecepcion.toISOString(),
+      quality: 'VALIDO',
       velocidadKmh: pos.velocidadKmh ? pos.velocidadKmh.toNumber() : undefined,
       rumbo: pos.rumbo,
       nivelBateria: pos.nivelBateria,
     }));
+    return { items, nextCursor: hasMore ? page.at(-1)?.tDispositivo.toISOString() : null };
   }
 
-  private evaluateQuality(dto: TelemetryPositionDto): string {
-    // Precisión GPS excesiva (> 50m por defecto)
-    if (dto.precisionM > 50) {
-      return 'INVALIDO';
+  async getRoute(vehiculoId: bigint, from?: string, to?: string) {
+    const positions = await this.prismaService.client.posicion.findMany({
+      where: { vehiculoId, tDispositivo: { gte: this.parseDate(from, 'from'), lte: this.parseDate(to, 'to') } },
+      orderBy: { tDispositivo: 'asc' },
+      take: 10_000,
+    });
+    let distanceMeters = 0;
+    for (let index = 1; index < positions.length; index += 1) {
+      distanceMeters += haversineMeters(positions[index - 1], positions[index]);
     }
+    return {
+      vehiculoId: vehiculoId.toString(),
+      distanceKm: Number((distanceMeters / 1000).toFixed(3)),
+      points: positions.map((position) => ({ lat: position.lat, lng: position.lng, timestamp: position.tDispositivo.toISOString() })),
+      truncated: positions.length === 10_000,
+    };
+  }
 
-    // Velocidad irrazonable (> 160 km/h)
-    if (dto.velocidadKmh !== undefined && dto.velocidadKmh > 160) {
-      return 'INVALIDO';
-    }
+  private parseBoundedInteger(value: string | undefined, fallback: number, min: number, max: number, name: string) {
+    if (value === undefined) return fallback;
+    if (!/^\d+$/.test(value)) throw new BadRequestException(`${name} debe ser un entero`);
+    const parsed = Number(value);
+    if (parsed < min || parsed > max) throw new BadRequestException(`${name} debe estar entre ${min} y ${max}`);
+    return parsed;
+  }
 
-    // Coordenadas en (0,0) probablemente son errores
-    if (dto.lat === 0 && dto.lng === 0) {
-      return 'INVALIDO';
-    }
-
-    return 'VALIDO';
+  private parseDate(value: string | undefined, name: string) {
+    if (!value) return undefined;
+    const parsed = new Date(value);
+    if (Number.isNaN(parsed.getTime())) throw new BadRequestException(`${name} debe ser una fecha ISO válida`);
+    return parsed;
   }
 }

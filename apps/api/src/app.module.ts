@@ -6,19 +6,26 @@ import { TelemetryModule } from './telemetry/telemetry.module';
 import { OperationsModule } from './operations/operations.module';
 import { MaintenanceModule } from './maintenance/maintenance.module';
 import { FinanceModule } from './finance/finance.module';
-import { PrismaService } from './prisma/prisma.service';
+import { PrismaModule } from './prisma/prisma.module';
+import { APP_GUARD } from '@nestjs/core';
+import { ManagementAuthGuard } from './auth/management-auth.guard';
+import { DriversModule } from './drivers/drivers.module';
+import { DevicesModule } from './devices/devices.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
+    PrismaModule,
     HealthModule,
     FleetModule,
+    DriversModule,
+    DevicesModule,
     TelemetryModule,
     OperationsModule,
     MaintenanceModule,
     FinanceModule,
   ],
   controllers: [],
-  providers: [PrismaService],
+  providers: [{ provide: APP_GUARD, useClass: ManagementAuthGuard }],
 })
 export class AppModule {}

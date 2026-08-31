@@ -4,7 +4,6 @@ describe('Telemetry DTOs', () => {
   describe('TelemetryPositionSchema', () => {
     const validPosition = {
       idMensaje: 'msg-001',
-      dispositivoId: 1,
       tDispositivo: '2026-08-30T20:00:00.000Z',
       lat: 4.6097,
       lng: -74.0817,
@@ -59,7 +58,6 @@ describe('Telemetry DTOs', () => {
         positions: [
           {
             idMensaje: 'msg-001',
-            dispositivoId: 1,
             tDispositivo: '2026-08-30T20:00:00.000Z',
             lat: 4.6097,
             lng: -74.0817,
@@ -80,7 +78,6 @@ describe('Telemetry DTOs', () => {
     it('should reject batch exceeding 100 items', () => {
       const positions = Array.from({ length: 101 }, (_, i) => ({
         idMensaje: `msg-${i}`,
-        dispositivoId: 1,
         tDispositivo: '2026-08-30T20:00:00.000Z',
         lat: 4.6097,
         lng: -74.0817,

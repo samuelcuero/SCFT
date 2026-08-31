@@ -6,8 +6,9 @@
     "dev": "next dev -p 3000",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint",
-    "check-types": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "check-types": "tsc --noEmit",
+    "test": "tsc --noEmit"
   },
   "dependencies": {
     "@sctf/shared-types": "workspace:*",

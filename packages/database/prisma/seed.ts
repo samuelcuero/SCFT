@@ -176,7 +176,8 @@ async function main() {
         fabricante: 'SCTF',
         modelo: 'Mobile App',
         serie: 'MOBILE-001',
-        credencialHash: '$2b$10$placeholderhash',
+        // Development-only key: sctf_dev_device_key (SHA-256; rotate outside local environments).
+        credencialHash: '0720c7bdbfd62fd34c274da8164a9c270b0a1836aee473de17ad12e4b8e22d98',
         vehiculoId: vehiculo.id,
         conductorId: conductor.id,
       },

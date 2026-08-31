@@ -1,8 +1,8 @@
 import { z } from 'zod';
 
 export const CreateTripSchema = z.object({
-  vehiculoId: z.number().int().positive(),
-  conductorId: z.number().int().positive(),
+  vehiculoId: z.string().regex(/^[1-9]\d*$/),
+  conductorId: z.string().regex(/^[1-9]\d*$/),
   origen: z.string().min(1).max(200),
   destino: z.string().min(1).max(200),
   fechaInicio: z.string().datetime().optional(),
@@ -14,9 +14,6 @@ export const CreateTripSchema = z.object({
 export type CreateTripDto = z.infer<typeof CreateTripSchema>;
 
 export const UpdateTripSchema = z.object({
-  estado: z.enum(['PROGRAMADO', 'EN_CURSO', 'FINALIZADO', 'CANCELADO']).optional(),
-  fechaFinReal: z.string().datetime().optional(),
-  kmFinal: z.number().min(0).optional(),
   fleteBruto: z.number().min(0).optional(),
 });
 

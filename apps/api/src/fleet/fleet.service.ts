@@ -12,16 +12,10 @@ export class FleetService {
       include: { conductor: true, dispositivo: true },
     });
 
-    return vehicles.map((v) => ({
-      ...v,
-      id: v.id.toString(),
-      conductorId: v.conductorId?.toString() || null,
-      odometroActualKm: v.odometroActualKm.toNumber(),
-      odometroInicialKm: v.odometroInicialKm.toNumber(),
-    }));
+    return vehicles.map((v) => this.serialize(v));
   }
 
-  async findOne(id: number) {
+  async findOne(id: bigint) {
     const v = await this.prismaService.client.vehiculo.findUnique({
       where: { id },
       include: { conductor: true, dispositivo: true },
@@ -29,22 +23,16 @@ export class FleetService {
 
     if (!v) throw new NotFoundException(`Vehículo con ID ${id} no encontrado`);
 
-    return {
-      ...v,
-      id: v.id.toString(),
-      conductorId: v.conductorId?.toString() || null,
-      odometroActualKm: v.odometroActualKm.toNumber(),
-      odometroInicialKm: v.odometroInicialKm.toNumber(),
-    };
+    return this.serialize(v);
   }
 
   async create(dto: CreateVehicleDto) {
     const created = await this.prismaService.client.vehiculo.create({
       data: {
-        placa: dto.placa,
-        marca: dto.marca,
-        modelo: dto.modelo,
-        tipo: dto.tipo,
+        placa: dto.placa.trim().toUpperCase(),
+        marca: dto.marca.trim(),
+        modelo: dto.modelo.trim(),
+        tipo: dto.tipo.trim(),
         anio: dto.anio,
         odometroInicialKm: dto.odometroInicialKm || 0,
         odometroActualKm: dto.odometroInicialKm || 0,
@@ -52,11 +40,26 @@ export class FleetService {
       },
     });
 
+    return this.serialize(created);
+  }
+
+  private serialize(v: any) {
     return {
-      ...created,
-      id: created.id.toString(),
-      odometroActualKm: created.odometroActualKm.toNumber(),
-      odometroInicialKm: created.odometroInicialKm.toNumber(),
+      ...v,
+      id: v.id.toString(),
+      conductorId: v.conductorId?.toString() || null,
+      odometroActualKm: v.odometroActualKm.toNumber(),
+      odometroInicialKm: v.odometroInicialKm.toNumber(),
+      conductor: v.conductor ? {
+        ...v.conductor,
+        id: v.conductor.id.toString(),
+      } : null,
+      dispositivo: v.dispositivo ? {
+        ...v.dispositivo,
+        id: v.dispositivo.id.toString(),
+        vehiculoId: v.dispositivo.vehiculoId?.toString() || null,
+        conductorId: v.dispositivo.conductorId?.toString() || null,
+      } : null,
     };
   }
 }

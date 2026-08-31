@@ -1,11 +1,10 @@
 import { Module } from '@nestjs/common';
 import { FleetController } from './fleet.controller';
 import { FleetService } from './fleet.service';
-import { PrismaService } from '../prisma/prisma.service';
 
 @Module({
   controllers: [FleetController],
-  providers: [FleetService, PrismaService],
+  providers: [FleetService],
   exports: [FleetService],
 })
 export class FleetModule {}

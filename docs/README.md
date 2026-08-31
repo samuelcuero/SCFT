@@ -1,5 +1,7 @@
 # Documentación del SCTF
 
+> Consulte [Estado de implementación](implementation-status.md) antes de interpretar una capacidad documentada como software terminado.
+
 **Sistema de Control y Telemetría de Flotas (SCTF)** — plataforma de gestión logística e IoT que unifica monitoreo GPS, control financiero por viaje y mantenimiento preventivo.
 
 > **Versión del conjunto documental:** 2.2 (ver [CHANGELOG.md](CHANGELOG.md))

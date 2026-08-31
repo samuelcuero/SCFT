@@ -1,7 +1,7 @@
 export type VehicleState = 'DISPONIBLE' | 'EN_RUTA' | 'EN_MANTENIMIENTO' | 'FUERA_SERVICIO';
 
 export interface VehicleDto {
-  id: number;
+  id: string;
   placa: string;
   marca: string;
   modelo: string;
@@ -9,7 +9,7 @@ export interface VehicleDto {
   anio: number;
   odometroActualKm: number;
   estado: VehicleState;
-  conductorId?: number | null;
+  conductorId?: string | null;
 }
 
 export interface CreateVehicleDto {

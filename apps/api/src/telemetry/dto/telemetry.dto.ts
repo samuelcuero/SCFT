@@ -2,7 +2,6 @@ import { z } from 'zod';
 
 export const TelemetryPositionSchema = z.object({
   idMensaje: z.string().min(1).max(64),
-  dispositivoId: z.number().int().positive(),
   tDispositivo: z.string().datetime(),
   lat: z.number().min(-90).max(90),
   lng: z.number().min(-180).max(180),

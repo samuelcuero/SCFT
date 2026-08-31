@@ -1,5 +1,11 @@
 # CHANGELOG — Documentación SCTF
 
+## [2.2.1] — Alineación con implementación (2026-08-31)
+
+- Nueva matriz que separa implementación, trabajo parcial y capacidades planificadas.
+- SQL versionado se declara autoridad del esquema; Prisma permanece como capa de acceso.
+- Clerk/RBAC, BullMQ, R2 y la app móvil siguen pendientes hasta contar con código y pruebas reproducibles.
+
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 Versiones del **conjunto documental** (no confundir con versiones de producto).
 

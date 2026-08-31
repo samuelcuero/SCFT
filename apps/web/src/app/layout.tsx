@@ -15,6 +15,7 @@ export default function RootLayout({
   return (
     <html lang="es">
       <body className="min-h-screen bg-slate-50 text-slate-900">
+        <a href="#main-content" className="sr-only z-50 bg-white p-3 focus:not-sr-only focus:fixed focus:left-3 focus:top-3">Saltar al contenido</a>
         <QueryProvider>{children}</QueryProvider>
       </body>
     </html>

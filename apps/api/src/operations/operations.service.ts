@@ -1,6 +1,7 @@
-import { Injectable, NotFoundException, BadRequestException, Logger } from '@nestjs/common';
+import { Injectable, NotFoundException, ConflictException, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { CreateTripDto, UpdateTripDto } from './dto/trip.dto';
+import { CreateTripDto } from './dto/trip.dto';
+import { Prisma } from '@prisma/client';
 
 @Injectable()
 export class OperationsService {
@@ -22,9 +23,9 @@ export class OperationsService {
     return viajes.map((v) => this.serialize(v));
   }
 
-  async findOne(id: number) {
+  async findOne(id: bigint) {
     const viaje = await this.prisma.client.viaje.findUnique({
-      where: { id: BigInt(id) },
+      where: { id },
       include: {
         vehiculo: { select: { id: true, placa: true, marca: true, modelo: true, estado: true } },
         conductor: { select: { id: true, nombre: true, identificacion: true } },
@@ -49,7 +50,7 @@ export class OperationsService {
     }
 
     if (vehiculo.estado !== 'DISPONIBLE') {
-      throw new BadRequestException(`Vehículo ${vehiculo.placa} no está disponible (estado: ${vehiculo.estado})`);
+      throw new ConflictException(`Vehículo ${vehiculo.placa} no está disponible (estado: ${vehiculo.estado})`);
     }
 
     // Verificar que no tenga viaje activo
@@ -61,7 +62,7 @@ export class OperationsService {
     });
 
     if (viajeActivo) {
-      throw new BadRequestException(`Vehículo ${vehiculo.placa} ya tiene un viaje activo`);
+      throw new ConflictException(`Vehículo ${vehiculo.placa} ya tiene un viaje activo`);
     }
 
     // Verificar que el conductor existe
@@ -69,105 +70,78 @@ export class OperationsService {
       where: { id: BigInt(dto.conductorId) },
     });
 
-    if (!conductor) {
+    if (!conductor?.activo) {
       throw new NotFoundException(`Conductor ${dto.conductorId} no encontrado`);
     }
 
-    const viaje = await this.prisma.client.viaje.create({
-      data: {
-        vehiculoId: BigInt(dto.vehiculoId),
-        conductorId: BigInt(dto.conductorId),
-        origen: dto.origen,
-        destino: dto.destino,
-        fechaInicio: dto.fechaInicio ? new Date(dto.fechaInicio) : new Date(),
-        fechaFinPrevista: dto.fechaFinPrevista ? new Date(dto.fechaFinPrevista) : null,
-        kmInicial: dto.kmInicial,
-        fleteBruto: dto.fleteBruto,
-        estado: 'PROGRAMADO',
-      },
-      include: {
-        vehiculo: { select: { id: true, placa: true, marca: true, modelo: true } },
-        conductor: { select: { id: true, nombre: true } },
-      },
-    });
-
-    // Actualizar estado del vehículo
-    await this.prisma.client.vehiculo.update({
-      where: { id: BigInt(dto.vehiculoId) },
-      data: { estado: 'EN_RUTA', conductorId: BigInt(dto.conductorId) },
-    });
+    let viaje;
+    try {
+      viaje = await this.prisma.client.viaje.create({
+        data: {
+          vehiculoId: BigInt(dto.vehiculoId),
+          conductorId: BigInt(dto.conductorId),
+          origen: dto.origen,
+          destino: dto.destino,
+          fechaInicio: dto.fechaInicio ? new Date(dto.fechaInicio) : new Date(),
+          fechaFinPrevista: dto.fechaFinPrevista ? new Date(dto.fechaFinPrevista) : null,
+          kmInicial: dto.kmInicial,
+          fleteBruto: dto.fleteBruto,
+          estado: 'PROGRAMADO',
+        },
+        include: {
+          vehiculo: { select: { id: true, placa: true, marca: true, modelo: true } },
+          conductor: { select: { id: true, nombre: true } },
+        },
+      });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        throw new ConflictException('El vehículo o conductor ya tiene un viaje activo');
+      }
+      throw error;
+    }
 
     this.logger.log(`Viaje creado: ${viaje.id} - ${dto.origen} → ${dto.destino}`);
     return this.serialize(viaje);
   }
 
-  async update(id: number, dto: UpdateTripDto) {
-    const viaje = await this.prisma.client.viaje.findUnique({
-      where: { id: BigInt(id) },
-    });
-
-    if (!viaje) {
-      throw new NotFoundException(`Viaje ${id} no encontrado`);
-    }
-
-    // Validar transiciones de estado
-    if (dto.estado) {
-      this.validateTransition(viaje.estado, dto.estado);
-    }
-
-    const updated = await this.prisma.client.viaje.update({
-      where: { id: BigInt(id) },
-      data: {
-        estado: dto.estado,
-        fechaFinReal: dto.fechaFinReal ? new Date(dto.fechaFinReal) : undefined,
-        kmFinal: dto.kmFinal,
-        fleteBruto: dto.fleteBruto,
-      },
-      include: {
-        vehiculo: { select: { id: true, placa: true, marca: true, modelo: true } },
-        conductor: { select: { id: true, nombre: true } },
-      },
-    });
-
-    // Si se finaliza o cancela, liberar el vehículo
-    if (dto.estado === 'FINALIZADO' || dto.estado === 'CANCELADO') {
-      await this.prisma.client.vehiculo.update({
-        where: { id: viaje.vehiculoId },
-        data: { estado: 'DISPONIBLE' },
+  async startTrip(id: bigint) {
+    await this.prisma.client.$transaction(async (tx) => {
+      const viaje = await tx.viaje.findUnique({ where: { id } });
+      if (!viaje) throw new NotFoundException(`Viaje ${id} no encontrado`);
+      if (viaje.estado !== 'PROGRAMADO') throw new ConflictException(`El viaje está ${viaje.estado}`);
+      const vehicleUpdate = await tx.vehiculo.updateMany({
+        where: { id: viaje.vehiculoId, estado: 'DISPONIBLE' },
+        data: { estado: 'EN_RUTA', conductorId: viaje.conductorId },
       });
-    }
-
-    this.logger.log(`Viaje ${id} actualizado: ${dto.estado || 'datos modificados'}`);
-    return this.serialize(updated);
+      if (vehicleUpdate.count !== 1) throw new ConflictException('El vehículo ya no está disponible');
+      await tx.viaje.update({ where: { id }, data: { estado: 'EN_CURSO' } });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    return this.findOne(id);
   }
 
-  async startTrip(id: number) {
-    return this.update(id, { estado: 'EN_CURSO' });
+  async finishTrip(id: bigint, kmFinal: number) {
+    await this.prisma.client.$transaction(async (tx) => {
+      const viaje = await tx.viaje.findUnique({ where: { id } });
+      if (!viaje) throw new NotFoundException(`Viaje ${id} no encontrado`);
+      if (viaje.estado !== 'EN_CURSO') throw new ConflictException(`El viaje está ${viaje.estado}`);
+      if (kmFinal < Number(viaje.kmInicial)) throw new ConflictException('kmFinal no puede ser menor que kmInicial');
+      await tx.viaje.update({ where: { id }, data: { estado: 'FINALIZADO', fechaFinReal: new Date(), kmFinal } });
+      await tx.vehiculo.update({ where: { id: viaje.vehiculoId }, data: { estado: 'DISPONIBLE' } });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    return this.findOne(id);
   }
 
-  async finishTrip(id: number, kmFinal: number) {
-    return this.update(id, {
-      estado: 'FINALIZADO',
-      fechaFinReal: new Date().toISOString(),
-      kmFinal,
-    });
-  }
-
-  async cancelTrip(id: number) {
-    return this.update(id, { estado: 'CANCELADO' });
-  }
-
-  private validateTransition(current: string, next: string) {
-    const validTransitions: Record<string, string[]> = {
-      PROGRAMADO: ['EN_CURSO', 'CANCELADO'],
-      EN_CURSO: ['FINALIZADO', 'CANCELADO'],
-    };
-
-    if (!validTransitions[current]?.includes(next)) {
-      throw new BadRequestException(
-        `Transición inválida: ${current} → ${next}`,
-      );
-    }
+  async cancelTrip(id: bigint) {
+    await this.prisma.client.$transaction(async (tx) => {
+      const viaje = await tx.viaje.findUnique({ where: { id } });
+      if (!viaje) throw new NotFoundException(`Viaje ${id} no encontrado`);
+      if (!['PROGRAMADO', 'EN_CURSO'].includes(viaje.estado)) throw new ConflictException(`El viaje está ${viaje.estado}`);
+      await tx.viaje.update({ where: { id }, data: { estado: 'CANCELADO' } });
+      if (viaje.estado === 'EN_CURSO') {
+        await tx.vehiculo.update({ where: { id: viaje.vehiculoId }, data: { estado: 'DISPONIBLE' } });
+      }
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    return this.findOne(id);
   }
 
   private serialize(viaje: any) {

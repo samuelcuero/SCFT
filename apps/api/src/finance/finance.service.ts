@@ -15,7 +15,7 @@ export class FinanceService {
     });
   }
 
-  async createExpense(dto: CreateExpenseDto, creadoPor: number) {
+  async createExpense(dto: CreateExpenseDto, creadoPor: bigint) {
     const viaje = await this.prisma.client.viaje.findUnique({
       where: { id: BigInt(dto.viajeId) },
     });
@@ -39,7 +39,7 @@ export class FinanceService {
     return this.serialize(gasto);
   }
 
-  async createIncome(dto: CreateIncomeDto, creadoPor: number) {
+  async createIncome(dto: CreateIncomeDto, creadoPor: bigint) {
     const viaje = await this.prisma.client.viaje.findUnique({
       where: { id: BigInt(dto.viajeId) },
     });
@@ -53,7 +53,7 @@ export class FinanceService {
         viajeId: BigInt(dto.viajeId),
         concepto: dto.concepto,
         valor: dto.valor,
-        creadoPor: BigInt(creadoPor),
+        creadoPor,
       },
     });
 
@@ -61,9 +61,9 @@ export class FinanceService {
     return this.serialize(ingreso);
   }
 
-  async getTripFinancials(viajeId: number) {
+  async getTripFinancials(viajeId: bigint) {
     const viaje = await this.prisma.client.viaje.findUnique({
-      where: { id: BigInt(viajeId) },
+      where: { id: viajeId },
       include: {
         gastos: true,
         ingresos: true,
@@ -93,9 +93,9 @@ export class FinanceService {
     };
   }
 
-  async closeTripFinancially(viajeId: number, dto: CloseTripFinanciallyDto, cerradoPor: number) {
+  async closeTripFinancially(viajeId: bigint, dto: CloseTripFinanciallyDto, cerradoPor: bigint) {
     const viaje = await this.prisma.client.viaje.findUnique({
-      where: { id: BigInt(viajeId) },
+      where: { id: viajeId },
     });
 
     if (!viaje) {
@@ -114,8 +114,8 @@ export class FinanceService {
 
     const cierre = await this.prisma.client.cierreFinanciero.create({
       data: {
-        viajeId: BigInt(viajeId),
-        cerradoPor: BigInt(cerradoPor),
+        viajeId,
+        cerradoPor,
         kmAlCierre: viaje.kmFinal || viaje.kmInicial,
         indicadoresSnapshot: financials as any,
         observaciones: dto.observaciones,
@@ -123,7 +123,7 @@ export class FinanceService {
     });
 
     await this.prisma.client.viaje.update({
-      where: { id: BigInt(viajeId) },
+      where: { id: viajeId },
       data: { cierreFinanciero: new Date() },
     });
 
@@ -136,9 +136,9 @@ export class FinanceService {
     };
   }
 
-  async reopenTrip(viajeId: number, motivo: string, autorizadoPor: number) {
+  async reopenTrip(viajeId: bigint, motivo: string, autorizadoPor: bigint) {
     const cierre = await this.prisma.client.cierreFinanciero.findUnique({
-      where: { viajeId: BigInt(viajeId) },
+      where: { viajeId },
     });
 
     if (!cierre) {
@@ -148,14 +148,14 @@ export class FinanceService {
     const reapertura = await this.prisma.client.reaperturaAutorizada.create({
       data: {
         cierreId: cierre.id,
-        autorizadoPor: BigInt(autorizadoPor),
+        autorizadoPor,
         motivo,
         camposModificados: { reopened: true },
       },
     });
 
     await this.prisma.client.viaje.update({
-      where: { id: BigInt(viajeId) },
+      where: { id: viajeId },
       data: { cierreFinanciero: null },
     });
 

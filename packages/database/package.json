@@ -8,13 +8,16 @@
     "seed": "tsx prisma/seed.ts"
   },
   "scripts": {
+    "build": "tsc --noEmit",
     "db:generate": "prisma generate",
     "db:push": "prisma db push",
     "db:migrate": "prisma migrate dev",
     "db:seed": "prisma db seed",
     "db:studio": "prisma studio",
     "db:reset": "prisma migrate reset --force",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "check-types": "tsc --noEmit",
+    "test": "prisma validate"
   },
   "dependencies": {
     "@prisma/client": "^5.10.0"

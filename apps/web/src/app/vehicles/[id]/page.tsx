@@ -1,25 +1,17 @@
 import Link from 'next/link';
 import { fetchVehicle, fetchLatestTelemetry } from '@/lib/api';
 import { Truck, MapPin, Gauge, Battery, ArrowLeft } from 'lucide-react';
-import { Map } from '@/components/map';
+import { MapPanel } from '@/components/map-panel';
 
 export default async function VehicleDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const resolvedParams = await params;
-  let vehicle = null;
-  let telemetry = null;
-  let errorMsg = null;
-
-  try {
-    vehicle = await fetchVehicle(resolvedParams.id);
-  } catch (e) {
-    errorMsg = 'Vehículo no encontrado';
-  }
-
-  try {
-    telemetry = await fetchLatestTelemetry(resolvedParams.id);
-  } catch (e) {
-    // telemetry might be empty if no GPS reported yet
-  }
+  const [vehicleResult, telemetryResult] = await Promise.allSettled([
+    fetchVehicle(resolvedParams.id),
+    fetchLatestTelemetry(resolvedParams.id),
+  ]);
+  const vehicle = vehicleResult.status === 'fulfilled' ? vehicleResult.value : null;
+  const telemetry = telemetryResult.status === 'fulfilled' ? telemetryResult.value : null;
+  const errorMsg = vehicle ? null : 'Vehículo no encontrado o API no disponible';
 
   if (errorMsg || !vehicle) {
     return (
@@ -57,7 +49,7 @@ export default async function VehicleDetailPage({ params }: { params: Promise<{ 
         </div>
       </header>
 
-      <main className="flex-1 p-8 max-w-6xl mx-auto w-full grid grid-cols-1 md:grid-cols-3 gap-6">
+      <main id="main-content" className="flex-1 p-8 max-w-6xl mx-auto w-full grid grid-cols-1 md:grid-cols-3 gap-6">
         {/* Vehicle Info & Telemetry Stats */}
         <div className="space-y-6">
           <div className="bg-white p-6 rounded-xl border shadow-sm">
@@ -93,6 +85,10 @@ export default async function VehicleDetailPage({ params }: { params: Promise<{ 
                 <div>
                   <span className="text-slate-500 block">Latitud / Longitud</span>
                   <span className="font-mono font-medium">{telemetry.lat}, {telemetry.lng}</span>
+                </div>
+                <div>
+                  <span className="text-slate-500 block">Estado de señal</span>
+                  <span className="font-medium">{telemetry.freshness}</span>
                 </div>
                 <div className="flex justify-between">
                   <div>
@@ -133,7 +129,7 @@ export default async function VehicleDetailPage({ params }: { params: Promise<{ 
           </div>
           <div className="flex-1 min-h-[400px]">
             {telemetry ? (
-              <Map
+              <MapPanel
                 center={[telemetry.lng, telemetry.lat]}
                 zoom={15}
                 markers={markers}
