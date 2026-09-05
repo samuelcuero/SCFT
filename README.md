@@ -1,60 +1,83 @@
 # SCTF — Sistema de Control y Telemetría de Flotas
 
-SCTF centraliza flota, conductores, viajes y telemetría GPS. El MVP usa el GPS del smartphone y envía posiciones directamente a la API cada ~30 segundos; **Traccar Server no forma parte de la arquitectura**.
+SCTF centraliza vehículos, conductores, viajes, telemetría GPS, mantenimiento y finanzas. El MVP recibe posiciones directamente desde el smartphone hacia la API; Traccar Server no forma parte de la arquitectura vigente.
 
-## Estado real
+## Estado implementado
 
-| Capacidad | Estado |
+| Capacidad | Estado actual |
 |---|---|
-| PostgreSQL + TimescaleDB y Redis locales | Implementada |
-| Vehículos, conductores, viajes y dispositivos | API implementada |
-| Ingesta autenticada, idempotente y transaccional | Implementada síncronamente |
-| Directorio, última posición y Mapbox | Parcial |
-| Clerk/RBAC, BullMQ, app móvil y R2 | Planificados |
-| Mantenimiento y finanzas | API parcial |
+| PostgreSQL + TimescaleDB y Redis con Docker | Implementada para desarrollo local |
+| Migraciones SQL versionadas V001–V007 | Implementadas; SQL es la autoridad del esquema |
+| Vehículos, conductores, viajes y dispositivos | API y vistas operativas básicas |
+| Ingesta autenticada e idempotente | Implementada de forma síncrona |
+| Última posición, frescura y Mapbox | Implementada; Mapbox es opcional |
+| Mantenimiento y finanzas | API y vistas parciales de MVP |
+| Clerk/RBAC, BullMQ, R2 y aplicación móvil | Planificados; no se simulan como terminados |
 
-## Requisitos y puesta en marcha
+## Inicio limpio y reproducible
 
-Requiere Node.js 20.19+, pnpm 9, Docker Compose y un token de Mapbox.
+Requisitos: Node.js 20.19 o superior, pnpm 9 y Docker con Compose. No se necesita instalar `psql` en el host.
 
 ```bash
 cp .env.example .env
+cp apps/api/.env.example apps/api/.env
+cp apps/web/.env.local.example apps/web/.env.local
+cp packages/database/.env.example packages/database/.env
 pnpm install --frozen-lockfile
-docker compose -f infrastructure/docker/docker-compose.yml up -d
-pnpm --filter @sctf/database db:generate
-for migration in packages/database/migrations/V*.sql; do psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$migration"; done
-pnpm --filter @sctf/database db:seed
+pnpm dev:setup
+pnpm dev
 ```
 
-Las migraciones SQL versionadas son la fuente de verdad del esquema. Inicie ambos procesos:
+Use el mismo valor de `MANAGEMENT_API_KEY` en la API y en la web. `NEXT_PUBLIC_MAPBOX_TOKEN` es opcional: sin él, la ficha y la telemetría siguen funcionando y la vista muestra un aviso en lugar del mapa.
+
+Servicios:
+
+- Web: <http://localhost:3000>
+- API: <http://localhost:4001/api/v1>
+- Liveness: <http://localhost:4001/api/v1/health/live>
+- Readiness: <http://localhost:4001/api/v1/health/ready>
+- Swagger: <http://localhost:4001/docs>
+
+`pnpm dev:setup` inicia PostgreSQL/TimescaleDB y Redis, aplica las migraciones con bloqueo y checksum, genera Prisma y ejecuta un seed idempotente. No borra datos existentes.
+
+## Diagnóstico local
 
 ```bash
-pnpm --filter @sctf/api dev
-pnpm --filter @sctf/web dev
-```
-
-Web: <http://localhost:3000> · API: <http://localhost:4001/api/v1> · Swagger: <http://localhost:4001/docs>
-
-## Autenticación del MVP técnico
-
-Gestión requiere `Authorization: Bearer $MANAGEMENT_API_KEY`; es temporal hasta Clerk/RBAC. Telemetría usa `X-Device-Key`. El seed local crea `MOBILE-001` con `sctf_dev_device_key`; no use esa clave fuera de local.
-
-```bash
-curl -X POST http://localhost:4001/api/v1/telemetry/positions \
-  -H 'Content-Type: application/json' \
-  -H 'X-Device-Key: sctf_dev_device_key' \
-  -d '{"idMensaje":"demo-001","tDispositivo":"2026-08-31T13:00:00.000Z","lat":3.4516,"lng":-76.5320,"precisionM":8}'
-```
-
-## Calidad
-
-```bash
+pnpm dev:check
+pnpm smoke        # requiere API y web ya ejecutándose
 pnpm lint
 pnpm check-types
 pnpm test
 pnpm build
 ```
 
-Next.js 15 es canónico. BullMQ, Clerk, R2 y el cliente móvil no se consideran terminados. Retención, capacidad, RPO/RTO e imputación fija siguen pendientes.
+| Síntoma | Diagnóstico | Acción |
+|---|---|---|
+| Prisma `P1001` o readiness `503` | PostgreSQL detenido | Ejecute `pnpm dev:setup`; luego `pnpm dev:check` |
+| Migración marcada `CHANGED` | Un SQL ya aplicado fue editado | Restaure ese archivo y cree una migración nueva |
+| Web indica configuración incompleta | Falta env local de web | Copie `.env.local.example` y reinicie Next.js |
+| API responde `401` | Las claves de API y web no coinciden | Iguale `MANAGEMENT_API_KEY`; nunca use `NEXT_PUBLIC_` |
+| Puerto 3000, 4001, 5432 o 6379 ocupado | Otro proceso usa el puerto | Detenga el proceso o ajuste la configuración explícitamente |
+| Mapa no disponible | Falta token Mapbox | Configure `NEXT_PUBLIC_MAPBOX_TOKEN`; el resto de la ficha funciona |
+| Readiness indica `unmigrated` | Esquema incompleto | Ejecute `pnpm --filter @sctf/database db:migrate` |
 
-La especificación completa vive en [`docs/`](docs/README.md).
+## Autenticación técnica temporal
+
+Las operaciones de gestión requieren `Authorization: Bearer <MANAGEMENT_API_KEY>`. La web utiliza esa clave únicamente en Server Components, Server Actions y Route Handlers; nunca se entrega al navegador. En producción, la interfaz se niega a usar esta autenticación temporal salvo que `ALLOW_TEMP_MANAGEMENT_AUTH=true` se establezca deliberadamente. Clerk/RBAC sigue pendiente.
+
+La telemetría usa `X-Device-Key`. El seed crea el dispositivo local `MOBILE-001` con la clave `sctf_dev_device_key`:
+
+```bash
+curl -X POST http://localhost:4001/api/v1/telemetry/positions \
+  -H 'Content-Type: application/json' \
+  -H 'X-Device-Key: sctf_dev_device_key' \
+  -d '{"idMensaje":"demo-001","tDispositivo":"2026-09-05T13:00:00.000Z","lat":3.4516,"lng":-76.5320,"precisionM":8}'
+```
+
+El formulario de dispositivos muestra una credencial nueva exactamente una vez. Guárdela en ese momento.
+
+## Migraciones
+
+Los archivos `packages/database/migrations/VNNN__*.sql` son la fuente de verdad. El ejecutor mantiene `sctf_schema_migrations`, toma un advisory lock, aplica versiones pendientes en orden y rechaza cambios de checksum. Prisma es la capa de acceso, no el propietario del DDL TimescaleDB.
+
+La documentación de producto y arquitectura vive en [`docs/`](docs/README.md). Next.js 15 es la versión canónica. Retención, capacidad, RPO/RTO e imputación de costos fijos siguen siendo decisiones abiertas.

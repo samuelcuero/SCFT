@@ -1,48 +1,44 @@
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4001/api/v1';
+import 'server-only';
 
-export interface Vehicle {
-  id: string;
-  placa: string;
-  marca: string;
-  modelo: string;
-  tipo: string;
-  anio: number;
-  odometroActualKm: number;
-  estado: 'DISPONIBLE' | 'EN_RUTA' | 'EN_MANTENIMIENTO' | 'FUERA_SERVICIO';
+export class ApiError extends Error {
+  constructor(public readonly status: number, message: string, public readonly correlationId?: string) { super(message); }
 }
+export interface Vehicle { id: string; placa: string; marca: string; modelo: string; tipo: string; anio: number; odometroActualKm: number; estado: 'DISPONIBLE' | 'EN_RUTA' | 'EN_MANTENIMIENTO' | 'FUERA_SERVICIO' }
+export interface Driver { id: string; nombre: string; identificacion: string; licencia: string; vencimientoLicencia: string; activo: boolean }
+export interface Trip { id: string; vehiculoId: string; conductorId: string; origen: string; destino: string; estado: 'PROGRAMADO' | 'EN_CURSO' | 'FINALIZADO' | 'CANCELADO'; kmInicial: number; kmFinal?: number; fechaInicio: string; vehiculo?: Pick<Vehicle, 'id' | 'placa' | 'marca' | 'modelo'>; conductor?: Pick<Driver, 'id' | 'nombre' | 'identificacion'> }
+export interface MaintenancePlan { id: string; vehiculoId: string; nombreTarea: string; intervaloKm?: number; intervaloDias?: number; activo: boolean; vehiculo?: Pick<Vehicle, 'id' | 'placa'> }
+export interface Alert { id: string; tipo: string; entidadTipo: string; entidadId: string; estado: string; generadaEn: string }
+export interface ExpenseCategory { id: string; nombre: string; tipo: string }
+export interface FinancialSummary { viajeId: string; totalGastos: number; totalIngresos: number; margenNeto: number; margenPct: number }
+export interface LatestTelemetry { vehiculoId: string; dispositivoId: string; lat: number; lng: number; precisionM: number; tDispositivo: string; tRecepcion: string; freshness: 'CURRENT' | 'STALE' | 'OFFLINE'; velocidadKmh?: number; nivelBateria?: number }
+export interface Readiness { status: 'ok'; database: 'connected'; redis: 'not_configured'; timestamp: string; uptime: number }
 
-export interface LatestTelemetry {
-  vehiculoId: string;
-  dispositivoId: string;
-  lat: number;
-  lng: number;
-  precisionM: number;
-  tDispositivo: string;
-  tRecepcion: string;
-  freshness: 'CURRENT' | 'STALE' | 'OFFLINE';
-  velocidadKmh?: number;
-  nivelBateria?: number;
-}
-
-function managementHeaders(): HeadersInit {
+function configuration() {
+  const apiUrl = process.env.SCTF_API_URL;
   const token = process.env.MANAGEMENT_API_KEY;
-  return token ? { Authorization: `Bearer ${token}` } : {};
+  if (!apiUrl || !token) throw new ApiError(0, 'Faltan SCTF_API_URL o MANAGEMENT_API_KEY en apps/web/.env.local');
+  if (process.env.NODE_ENV === 'production' && process.env.ALLOW_TEMP_MANAGEMENT_AUTH !== 'true') throw new ApiError(0, 'La autenticación temporal está deshabilitada en producción');
+  return { apiUrl: apiUrl.replace(/\/$/, ''), token };
 }
 
-async function apiFetch(path: string) {
-  const res = await fetch(`${API_URL}${path}`, { cache: 'no-store', headers: managementHeaders() });
-  if (!res.ok) throw new Error(`SCTF API respondió ${res.status}`);
-  return res.json();
+export async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const { apiUrl, token } = configuration();
+  let response: Response;
+  try {
+    response = await fetch(`${apiUrl}${path}`, { ...init, cache: 'no-store', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, ...init.headers } });
+  } catch { throw new ApiError(0, 'No fue posible conectar con la API de SCTF'); }
+  const payload = await response.json().catch(() => null) as { error?: { message?: string; correlationId?: string } } | null;
+  if (!response.ok) throw new ApiError(response.status, payload?.error?.message || `SCTF API respondió ${response.status}`, payload?.error?.correlationId);
+  return payload as T;
 }
 
-export async function fetchVehicles(): Promise<Vehicle[]> {
-  return apiFetch('/vehicles');
-}
-
-export async function fetchVehicle(id: string): Promise<Vehicle> {
-  return apiFetch(`/vehicles/${id}`);
-}
-
-export async function fetchLatestTelemetry(vehiculoId: string): Promise<LatestTelemetry> {
-  return apiFetch(`/telemetry/vehicles/${vehiculoId}/latest`);
-}
+export const fetchReadiness = () => apiRequest<Readiness>('/health/ready');
+export const fetchVehicles = () => apiRequest<Vehicle[]>('/vehicles');
+export const fetchVehicle = (id: string) => apiRequest<Vehicle>(`/vehicles/${id}`);
+export const fetchDrivers = () => apiRequest<Driver[]>('/drivers');
+export const fetchTrips = (estado?: string) => apiRequest<Trip[]>(`/trips${estado ? `?estado=${encodeURIComponent(estado)}` : ''}`);
+export const fetchMaintenancePlans = () => apiRequest<MaintenancePlan[]>('/maintenance/plans');
+export const fetchAlerts = () => apiRequest<Alert[]>('/maintenance/alerts');
+export const fetchExpenseCategories = () => apiRequest<ExpenseCategory[]>('/finance/categories');
+export const fetchFinancialSummary = (tripId: string) => apiRequest<FinancialSummary>(`/finance/trips/${tripId}`);
+export const fetchLatestTelemetry = (vehicleId: string) => apiRequest<LatestTelemetry>(`/telemetry/vehicles/${vehicleId}/latest`);

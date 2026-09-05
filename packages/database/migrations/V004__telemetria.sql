@@ -49,6 +49,7 @@ CREATE TABLE IF NOT EXISTS mensajes_telemetria (
 -- Hypertable: mensajes_telemetria (chunk semanal)
 SELECT create_hypertable('mensajes_telemetria', 't_recepcion',
                          chunk_time_interval => INTERVAL '1 week',
+                         migrate_data => TRUE,
                          if_not_exists => TRUE);
 
 -- Índice de idempotencia (id_mensaje + t_recepcion)
@@ -78,6 +79,7 @@ CREATE TABLE IF NOT EXISTS posiciones (
 -- Hypertable: posiciones (chunk semanal)
 SELECT create_hypertable('posiciones', 't_dispositivo',
                          chunk_time_interval => INTERVAL '1 week',
+                         migrate_data => TRUE,
                          if_not_exists => TRUE);
 
 CREATE INDEX IF NOT EXISTS ix_posiciones_vehiculo
@@ -95,6 +97,7 @@ CREATE TABLE IF NOT EXISTS eventos_telemetria (
 
 SELECT create_hypertable('eventos_telemetria', 'ocurrido_en',
                          chunk_time_interval => INTERVAL '1 week',
+                         migrate_data => TRUE,
                          if_not_exists => TRUE);
 
 CREATE INDEX IF NOT EXISTS ix_eventos_dispositivo

@@ -11,19 +11,26 @@
     "build": "tsc --noEmit",
     "db:generate": "prisma generate",
     "db:push": "prisma db push",
-    "db:migrate": "prisma migrate dev",
+    "infra:up": "docker compose -f ../../infrastructure/docker/docker-compose.yml up -d --wait",
+    "infra:status": "docker compose -f ../../infrastructure/docker/docker-compose.yml ps",
+    "db:migrate": "tsx scripts/migrate.ts",
+    "db:status": "tsx scripts/migration-status.ts",
     "db:seed": "prisma db seed",
     "db:studio": "prisma studio",
-    "db:reset": "prisma migrate reset --force",
+    "dev:setup": "pnpm infra:up && pnpm db:migrate && pnpm db:generate && pnpm db:seed",
+    "dev:check": "pnpm infra:status && pnpm db:status && prisma validate",
+    "smoke": "tsx scripts/smoke.ts",
     "lint": "tsc --noEmit",
     "check-types": "tsc --noEmit",
-    "test": "prisma validate"
+    "test": "prisma validate && tsx --test scripts/migrations.test.ts"
   },
   "dependencies": {
-    "@prisma/client": "^5.10.0"
+    "@prisma/client": "^5.10.0",
+    "pg": "^8.23.0"
   },
   "devDependencies": {
     "@types/node": "^20.11.0",
+    "@types/pg": "^8.23.1",
     "prisma": "^5.10.0",
     "tsx": "^4.7.0",
     "typescript": "^5.3.3"

@@ -4,6 +4,7 @@ import { ValidationPipe } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { ApiExceptionFilter } from './common/filters/api-exception.filter';
 import { correlationIdMiddleware } from './common/middleware/correlation-id.middleware';
+import { requestLoggerMiddleware } from './common/middleware/request-logger.middleware';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
@@ -13,6 +14,7 @@ async function bootstrap() {
     credentials: true,
   });
   app.use(correlationIdMiddleware);
+  app.use(requestLoggerMiddleware);
   app.setGlobalPrefix('api/v1');
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true, forbidNonWhitelisted: true }));
   app.useGlobalFilters(new ApiExceptionFilter());
@@ -22,6 +24,8 @@ async function bootstrap() {
     .setTitle('SCTF API')
     .setDescription('Sistema de Control y Telemetría de Flotas')
     .setVersion('1.0')
+    .addBearerAuth({ type: 'http', scheme: 'bearer' }, 'managementToken')
+    .addApiKey({ type: 'apiKey', in: 'header', name: 'X-Device-Key' }, 'deviceKey')
     .addTag('health', 'Health check endpoints')
     .addTag('fleet', 'Fleet management (vehicles, drivers)')
     .addTag('telemetry', 'Telemetry ingestion and queries')

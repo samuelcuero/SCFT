@@ -1,70 +1,22 @@
-import Link from 'next/link';
-import { Truck, MapPin, Activity, ShieldCheck } from 'lucide-react';
+import { Activity, AlertTriangle, Route, Truck } from 'lucide-react';
+import { ApiError, fetchAlerts, fetchReadiness, fetchTrips, fetchVehicles } from '@/lib/api';
+import { PageHeader } from '@/components/page-header';
+import { ErrorPanel, StatusPill } from '@/components/ui';
 
-export default function Home() {
-  return (
-    <div className="flex min-h-screen flex-col">
-      <header className="border-b bg-white px-6 py-4 flex items-center justify-between">
-        <div className="flex items-center space-x-2">
-          <Truck className="h-6 w-6 text-blue-600" />
-          <span className="text-xl font-bold tracking-tight">SCTF</span>
-          <span className="text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded font-medium">MVP Vertical Slice</span>
-        </div>
-        <nav className="flex items-center space-x-4">
-          <Link href="/vehicles" className="text-sm font-medium hover:text-blue-600">
-            Vehículos & Telemetría
-          </Link>
-        </nav>
-      </header>
+export const dynamic = 'force-dynamic';
 
-      <main id="main-content" className="flex-1 p-8 max-w-6xl mx-auto w-full">
-        <div className="mb-8">
-          <h1 className="text-3xl font-bold tracking-tight">Torre de Control SCTF</h1>
-          <p className="text-slate-500 mt-1">
-            Sistema de Control y Telemetría de Flotas - Primer Vertical Slice (GPS → API → DB → Mapa).
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-          <div className="bg-white p-6 rounded-xl border shadow-sm">
-            <div className="flex items-center justify-between mb-4">
-              <span className="text-sm font-medium text-slate-500">Gestión de Flota</span>
-              <Truck className="h-5 w-5 text-blue-600" />
-            </div>
-            <p className="text-2xl font-bold">Vehículos Activos</p>
-            <p className="text-xs text-slate-400 mt-1">Conectados a base de datos real</p>
-            <div className="mt-4">
-              <Link href="/vehicles" className="text-sm font-semibold text-blue-600 hover:underline">
-                Ver directorio &rarr;
-              </Link>
-            </div>
-          </div>
-
-          <div className="bg-white p-6 rounded-xl border shadow-sm">
-            <div className="flex items-center justify-between mb-4">
-              <span className="text-sm font-medium text-slate-500">Telemetría GPS</span>
-              <MapPin className="h-5 w-5 text-emerald-600" />
-            </div>
-            <p className="text-2xl font-bold">Posiciones en Vivo</p>
-            <p className="text-xs text-slate-400 mt-1">TimescaleDB hypertables</p>
-            <div className="mt-4">
-              <span className="text-sm font-semibold text-emerald-600">Activo / Ingesta OK</span>
-            </div>
-          </div>
-
-          <div className="bg-white p-6 rounded-xl border shadow-sm">
-            <div className="flex items-center justify-between mb-4">
-              <span className="text-sm font-medium text-slate-500">Seguridad & Contrato</span>
-              <ShieldCheck className="h-5 w-5 text-indigo-600" />
-            </div>
-            <p className="text-2xl font-bold">Arquitectura MVP</p>
-            <p className="text-xs text-slate-400 mt-1">NestJS + Next.js + Prisma</p>
-            <div className="mt-4">
-              <span className="text-sm font-semibold text-indigo-600">TypeScript Strict</span>
-            </div>
-          </div>
-        </div>
-      </main>
-    </div>
-  );
+export default async function Home() {
+  const [health, vehicles, trips, alerts] = await Promise.allSettled([fetchReadiness(), fetchVehicles(), fetchTrips(), fetchAlerts()]);
+  const apiError = health.status === 'rejected' ? health.reason as ApiError : null;
+  const metrics = [
+    { label: 'Vehículos activos', value: vehicles.status === 'fulfilled' ? vehicles.value.length : '—', icon: Truck },
+    { label: 'Viajes en curso', value: trips.status === 'fulfilled' ? trips.value.filter((trip) => trip.estado === 'EN_CURSO').length : '—', icon: Route },
+    { label: 'Alertas pendientes', value: alerts.status === 'fulfilled' ? alerts.value.filter((alert) => alert.estado === 'PENDIENTE').length : '—', icon: AlertTriangle },
+  ];
+  return <>
+    <PageHeader eyebrow="Operación en tiempo real" title="Torre de control" description="Estado verificable de la flota, los viajes y los servicios del MVP." actions={<StatusPill tone={health.status === 'fulfilled' ? 'good' : 'bad'}>{health.status === 'fulfilled' ? 'API lista' : 'API no disponible'}</StatusPill>} />
+    {apiError ? <ErrorPanel title="La plataforma no está lista" message={apiError.message} correlationId={apiError.correlationId} /> : null}
+    <section className="mt-8 grid gap-px overflow-hidden rounded-lg border border-slate-300 bg-slate-300 md:grid-cols-3">{metrics.map(({ label, value, icon: Icon }) => <article key={label} className="bg-white p-6"><div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-slate-500"><span>{label}</span><Icon className="h-4 w-4 text-cyan-700" /></div><p className="mt-6 font-display text-5xl font-semibold tabular-nums">{value}</p></article>)}</section>
+    <section className="mt-8 grid gap-6 lg:grid-cols-[1.4fr_1fr]"><div className="rounded-lg border border-slate-200 bg-slate-950 p-7 text-white"><p className="text-[10px] font-bold uppercase tracking-[0.2em] text-cyan-400">Estado del sistema</p><h2 className="mt-3 font-display text-2xl">{health.status === 'fulfilled' ? 'PostgreSQL operativo' : 'Requiere atención'}</h2><p className="mt-3 max-w-xl text-sm leading-6 text-slate-400">{health.status === 'fulfilled' ? 'La API confirmó conexión y las siete migraciones SQL.' : 'Ejecute pnpm dev:setup y revise pnpm dev:check antes de iniciar las aplicaciones.'}</p><div className="mt-6 flex items-center gap-2 text-xs text-slate-400"><Activity className="h-4 w-4" /> Redis permanece reservado hasta implementar BullMQ.</div></div><div className="rounded-lg border border-slate-200 bg-white p-7"><p className="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-500">Siguiente control</p><h2 className="mt-3 font-display text-2xl">Vertical slice</h2><p className="mt-3 text-sm leading-6 text-slate-600">Cree conductor y vehículo, programe el viaje, asocie el dispositivo y valide telemetría.</p></div></section>
+  </>;
 }

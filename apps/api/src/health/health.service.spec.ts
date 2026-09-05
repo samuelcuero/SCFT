@@ -14,7 +14,9 @@ describe('HealthService', () => {
           provide: PrismaService,
           useValue: {
             client: {
-              $queryRaw: jest.fn().mockResolvedValue([{ '?column?': 1 }]),
+              $queryRaw: jest.fn()
+                .mockResolvedValueOnce([{ name: 'sctf_schema_migrations' }])
+                .mockResolvedValueOnce([{ count: 7n }]),
             },
           },
         },
@@ -47,6 +49,15 @@ describe('HealthService', () => {
 
       expect(result.status).toBe('error');
       expect(result.database).toBe('disconnected');
+    });
+
+    it('should report an unmigrated database separately', async () => {
+      prismaService.client.$queryRaw = jest.fn().mockResolvedValue([{ name: null }]);
+
+      const result = await service.ready();
+
+      expect(result.status).toBe('error');
+      expect(result.database).toBe('unmigrated');
     });
   });
 });

@@ -11,10 +11,11 @@ import { APP_GUARD } from '@nestjs/core';
 import { ManagementAuthGuard } from './auth/management-auth.guard';
 import { DriversModule } from './drivers/drivers.module';
 import { DevicesModule } from './devices/devices.module';
+import { validateEnvironment } from './config/environment';
 
 @Module({
   imports: [
-    ConfigModule.forRoot({ isGlobal: true }),
+    ConfigModule.forRoot({ isGlobal: true, validate: validateEnvironment }),
     PrismaModule,
     HealthModule,
     FleetModule,

@@ -13,12 +13,23 @@ export class ApiExceptionFilter implements ExceptionFilter {
     const context = host.switchToHttp();
     const response = context.getResponse<Response>();
     const request = context.getRequest<Request>();
+    const prismaCode = typeof exception === 'object' && exception !== null && 'code' in exception
+      ? String((exception as { code?: unknown }).code)
+      : null;
+    const databaseUnavailable = prismaCode === 'P1001';
+    const databaseUnmigrated = prismaCode === 'P2021' || prismaCode === 'P2022';
     const status = exception instanceof HttpException
       ? exception.getStatus()
-      : HttpStatus.INTERNAL_SERVER_ERROR;
+      : databaseUnavailable || databaseUnmigrated
+        ? HttpStatus.SERVICE_UNAVAILABLE
+        : HttpStatus.INTERNAL_SERVER_ERROR;
     const detail = exception instanceof HttpException
       ? exception.getResponse()
-      : 'Error interno del servidor';
+      : databaseUnavailable
+        ? 'PostgreSQL no está disponible. Ejecute pnpm dev:setup y pnpm dev:check.'
+        : databaseUnmigrated
+          ? 'El esquema de PostgreSQL está incompleto. Ejecute pnpm --filter @sctf/database db:migrate.'
+          : 'Error interno del servidor';
 
     response.status(status).json({
       error: {
