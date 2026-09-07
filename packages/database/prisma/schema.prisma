@@ -58,6 +58,8 @@ model UsuarioRol {
   rol       Rol     @relation(fields: [rolId], references: [id], onDelete: Cascade)
 
   @@id([usuarioId, rolId])
+  @@index([usuarioId], map: "ix_usuario_rol_usuario")
+  @@index([rolId], map: "ix_usuario_rol_rol")
   @@map("usuario_rol")
 }
 
@@ -69,16 +71,17 @@ model RolPermiso {
   permiso Permiso @relation(fields: [permisoId], references: [id], onDelete: Cascade)
 
   @@id([rolId, permisoId])
+  @@index([rolId], map: "ix_rol_permiso_rol")
   @@map("rol_permiso")
 }
 
 model Vehiculo {
   id                  BigInt               @id @default(autoincrement())
-  placa               String               @unique @db.VarChar(20)
+  placa               String               @db.VarChar(20)
   marca               String               @db.VarChar(80)
   modelo              String               @db.VarChar(80)
   tipo                String               @db.VarChar(40)
-  anio                Int                  @map("anio") @db.SmallInt
+  anio                Int?                 @map("anio") @db.SmallInt
   odometroInicialKm   Decimal              @default(0) @map("odometro_inicial_km") @db.Decimal(10, 1)
   odometroActualKm    Decimal              @map("odometro_actual_km") @db.Decimal(12, 1)
   estado              String               @default("DISPONIBLE") @db.VarChar(20)
@@ -161,6 +164,8 @@ model MensajeTelemetria {
   dispositivo         Dispositivo @relation(fields: [dispositivoId], references: [id])
 
   @@id([id, tRecepcion])
+  @@unique([idMensaje, tRecepcion], map: "ux_msgs_id_mensaje")
+  @@index([dispositivoId, tRecepcion(sort: Desc)], map: "ix_msgs_dispositivo")
   @@map("mensajes_telemetria")
 }
 
@@ -193,6 +198,7 @@ model Posicion {
   vehiculo            Vehiculo    @relation(fields: [vehiculoId], references: [id])
 
   @@id([dispositivoId, tDispositivo])
+  @@index([vehiculoId, tDispositivo(sort: Desc)], map: "ix_posiciones_vehiculo")
   @@map("posiciones")
 }
 
@@ -206,6 +212,7 @@ model EventoTelemetria {
   dispositivo     Dispositivo @relation(fields: [dispositivoId], references: [id])
 
   @@id([id, ocurridoEn])
+  @@index([dispositivoId, ocurridoEn(sort: Desc)], map: "ix_eventos_dispositivo")
   @@map("eventos_telemetria")
 }
 
@@ -215,11 +222,11 @@ model Viaje {
   conductorId        BigInt       @map("conductor_id")
   origen             String       @db.VarChar(200)
   destino            String       @db.VarChar(200)
-  fechaInicio        DateTime     @map("fecha_inicio") @db.Timestamptz
+  fechaInicio        DateTime?    @map("fecha_inicio") @db.Timestamptz
   fechaFinPrevista   DateTime?    @map("fecha_fin_prevista") @db.Timestamptz
   fechaFinReal       DateTime?    @map("fecha_fin_real") @db.Timestamptz
   estado             String       @default("PROGRAMADO") @db.VarChar(20)
-  kmInicial          Decimal      @map("km_inicial") @db.Decimal(12, 1)
+  kmInicial          Decimal?     @map("km_inicial") @db.Decimal(12, 1)
   kmFinal            Decimal?     @map("km_final") @db.Decimal(12, 1)
   fleteBruto         Decimal      @default(0) @map("flete_bruto") @db.Decimal(14, 2)
   cierreFinanciero   DateTime?    @map("cierre_financiero") @db.Timestamptz
@@ -234,6 +241,9 @@ model Viaje {
   cierre             CierreFinanciero?
 
   @@map("viajes")
+  @@index([vehiculoId], map: "ix_viajes_vehiculo")
+  @@index([conductorId], map: "ix_viajes_conductor")
+  @@index([estado, fechaInicio], map: "ix_viajes_estado")
 }
 
 model KilometrajeFuente {
@@ -249,6 +259,8 @@ model KilometrajeFuente {
   vehiculo             Vehiculo    @relation(fields: [vehiculoId], references: [id])
 
   @@map("kilometraje_fuentes")
+  @@unique([vehiculoId, fuente, timestampFuente], map: "ux_km_fuente_vehiculo_ts")
+  @@index([vehiculoId, prioridad, timestampFuente(sort: Desc)], map: "ix_km_fuente_vehiculo_prioridad")
 }
 
 model ConciliacionKm {
@@ -265,7 +277,7 @@ model ConciliacionKm {
 
   vehiculo             Vehiculo  @relation(fields: [vehiculoId], references: [id])
 
-  @@index([vehiculoId, fechaConciliacion])
+  @@index([vehiculoId, fechaConciliacion(sort: Desc)], map: "ix_conciliaciones_vehiculo_fecha")
   @@map("conciliaciones_km")
 }
 
@@ -284,6 +296,9 @@ model Auditoria {
   usuario            Usuario     @relation(fields: [usuarioId], references: [id])
 
   @@map("auditoria")
+  @@index([entidadTipo, entidadId], map: "ix_auditoria_entidad")
+  @@index([usuarioId, fechaHora(sort: Desc)], map: "ix_auditoria_usuario")
+  @@index([fechaHora(sort: Desc)], map: "ix_auditoria_fecha")
 }
 
 model CategoriaGasto {
@@ -313,6 +328,7 @@ model Ingreso {
   usuario       Usuario   @relation(fields: [creadoPor], references: [id])
 
   @@map("ingresos")
+  @@index([viajeId], map: "ix_ingresos_viaje")
 }
 
 model Gasto {
@@ -330,6 +346,7 @@ model Gasto {
   categoria     CategoriaGasto @relation(fields: [categoriaId], references: [id])
 
   @@map("gastos")
+  @@index([viajeId], map: "ix_gastos_viaje")
 }
 
 model GastoFijo {
@@ -378,6 +395,7 @@ model Imputacion {
   viaje           Viaje            @relation(fields: [viajeId], references: [id])
 
   @@map("imputaciones")
+  @@unique([gastoFijoId, viajeId, periodo, reglaId], map: "ux_imputacion_unica")
 }
 
 model IndicadorViaje {
@@ -425,6 +443,7 @@ model ReaperturaAutorizada {
   usuario             Usuario          @relation(fields: [autorizadoPor], references: [id])
 
   @@map("reaperturas_autorizadas")
+  @@index([cierreId], map: "ix_reaperturas_cierre")
 }
 
 model PlanMantenimiento {
@@ -440,6 +459,7 @@ model PlanMantenimiento {
   mantenimientos    Mantenimiento[]
 
   @@map("planes_mantenimiento")
+  @@index([vehiculoId], map: "ix_planes_vehiculo")
 }
 
 model Mantenimiento {
@@ -457,6 +477,8 @@ model Mantenimiento {
   usuario         Usuario           @relation(fields: [registradoPor], references: [id])
 
   @@map("mantenimientos")
+  @@index([vehiculoId, realizadoEn(sort: Desc)], map: "ix_mantenimientos_vehiculo")
+  @@index([planId], map: "ix_mantenimientos_plan")
 }
 
 model Alerta {
@@ -473,6 +495,8 @@ model Alerta {
   usuario       Usuario?  @relation(fields: [atendidaPor], references: [id])
 
   @@map("alertas")
+  @@index([entidadTipo, entidadId], map: "ix_alertas_entidad")
+  @@index([estado, generadaEn(sort: Desc)], map: "ix_alertas_estado")
 }
 
 model Configuracion {

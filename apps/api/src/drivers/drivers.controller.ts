@@ -1,5 +1,5 @@
 import { BadRequestException, Body, Controller, Get, Param, Post } from '@nestjs/common';
-import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { z, ZodError } from 'zod';
 import { ParseBigIntIdPipe } from '../common/pipes/parse-bigint-id.pipe';
 import { DriversService } from './drivers.service';
@@ -12,6 +12,7 @@ const CreateDriverSchema = z.object({
 });
 
 @ApiTags('drivers')
+@ApiBearerAuth('managementToken')
 @Controller('drivers')
 export class DriversController {
   constructor(private readonly service: DriversService) {}

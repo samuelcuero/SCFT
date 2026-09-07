@@ -1,5 +1,5 @@
 import { BadRequestException, Controller, Get, Post, Body, Param } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { FleetService } from './fleet.service';
 import { CreateVehicleDto } from '@sctf/shared-types';
 import { ParseBigIntIdPipe } from '../common/pipes/parse-bigint-id.pipe';
@@ -15,6 +15,7 @@ const CreateVehicleSchema = z.object({
 });
 
 @ApiTags('fleet')
+@ApiBearerAuth('managementToken')
 @Controller('vehicles')
 export class FleetController {
   constructor(private readonly fleetService: FleetService) {}

@@ -48,6 +48,7 @@ pnpm smoke        # requiere API y web ya ejecutándose
 pnpm lint
 pnpm check-types
 pnpm test
+pnpm --filter @sctf/api test:integration  # recrea y elimina únicamente sctf_test
 pnpm build
 ```
 
@@ -59,7 +60,7 @@ pnpm build
 | API responde `401` | Las claves de API y web no coinciden | Iguale `MANAGEMENT_API_KEY`; nunca use `NEXT_PUBLIC_` |
 | Puerto 3000, 4001, 5432 o 6379 ocupado | Otro proceso usa el puerto | Detenga el proceso o ajuste la configuración explícitamente |
 | Mapa no disponible | Falta token Mapbox | Configure `NEXT_PUBLIC_MAPBOX_TOKEN`; el resto de la ficha funciona |
-| Readiness indica `unmigrated` | Esquema incompleto | Ejecute `pnpm --filter @sctf/database db:migrate` |
+| Readiness indica migraciones faltantes, extra o modificadas | El estado aplicado difiere de los SQL locales | Ejecute `pnpm --filter @sctf/database db:status`; restaure SQL modificados o aplique los pendientes |
 
 ## Autenticación técnica temporal
 
@@ -79,5 +80,9 @@ El formulario de dispositivos muestra una credencial nueva exactamente una vez. 
 ## Migraciones
 
 Los archivos `packages/database/migrations/VNNN__*.sql` son la fuente de verdad. El ejecutor mantiene `sctf_schema_migrations`, toma un advisory lock, aplica versiones pendientes en orden y rechaza cambios de checksum. Prisma es la capa de acceso, no el propietario del DDL TimescaleDB.
+
+Las pruebas de integración usan exclusivamente una URL cuyo nombre de base termine en `_test` (`sctf_test` por defecto). El harness recrea esa base, aplica las migraciones desde cero y la elimina al terminar; se niega a operar sobre la base de desarrollo.
+
+Los índices parciales, índices por expresión y configuración de hypertables permanecen definidos solamente en SQL porque Prisma no puede representarlos fielmente. Los índices relacionales compatibles están reflejados en `schema.prisma` con sus nombres reales.
 
 La documentación de producto y arquitectura vive en [`docs/`](docs/README.md). Next.js 15 es la versión canónica. Retención, capacidad, RPO/RTO e imputación de costos fijos siguen siendo decisiones abiertas.

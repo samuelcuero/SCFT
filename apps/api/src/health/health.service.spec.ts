@@ -1,12 +1,15 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { HealthService } from './health.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { loadMigrations } from '@sctf/database';
+import { resolve } from 'node:path';
 
 describe('HealthService', () => {
   let service: HealthService;
   let prismaService: PrismaService;
 
   beforeEach(async () => {
+    const expected = await loadMigrations(resolve(process.cwd(), '../../packages/database/migrations'));
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         HealthService,
@@ -16,7 +19,7 @@ describe('HealthService', () => {
             client: {
               $queryRaw: jest.fn()
                 .mockResolvedValueOnce([{ name: 'sctf_schema_migrations' }])
-                .mockResolvedValueOnce([{ count: 7n }]),
+                .mockResolvedValueOnce(expected.map(({ version, filename, checksum }) => ({ version, filename, checksum }))),
             },
           },
         },
@@ -37,6 +40,7 @@ describe('HealthService', () => {
 
       expect(result.status).toBe('ok');
       expect(result.database).toBe('connected');
+      expect(result.migrations).toBe('current');
       expect(result.timestamp).toBeDefined();
       expect(result.uptime).toBeDefined();
       expect(result.version).toBeDefined();
@@ -58,6 +62,19 @@ describe('HealthService', () => {
 
       expect(result.status).toBe('error');
       expect(result.database).toBe('unmigrated');
+      expect(result.migrations).toBe('metadata_missing');
+    });
+
+    it('rejects a checksum mismatch', async () => {
+      const expected = await loadMigrations(resolve(process.cwd(), '../../packages/database/migrations'));
+      prismaService.client.$queryRaw = jest.fn()
+        .mockResolvedValueOnce([{ name: 'sctf_schema_migrations' }])
+        .mockResolvedValueOnce(expected.map(({ version, filename, checksum }, index) => ({ version, filename, checksum: index === 0 ? 'changed' : checksum })));
+
+      const result = await service.ready();
+
+      expect(result.status).toBe('error');
+      expect(result.migrations).toBe('checksum_mismatch');
     });
   });
 });

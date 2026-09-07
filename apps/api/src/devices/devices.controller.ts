@@ -1,13 +1,15 @@
 import { BadRequestException, Body, Controller, Param, Patch, Post } from '@nestjs/common';
-import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { z, ZodError } from 'zod';
 import { ParseBigIntIdPipe } from '../common/pipes/parse-bigint-id.pipe';
 import { DevicesService } from './devices.service';
+import { DecimalIdSchema } from '../common/validation/decimal-id.schema';
 
-const ProvisionDeviceSchema = z.object({ serie: z.string().trim().min(3).max(100), vehiculoId: z.string().regex(/^[1-9]\d*$/).optional() });
-const AssociateDeviceSchema = z.object({ vehiculoId: z.string().regex(/^[1-9]\d*$/).nullable() });
+const ProvisionDeviceSchema = z.object({ serie: z.string().trim().min(3).max(100), vehiculoId: DecimalIdSchema.optional() });
+const AssociateDeviceSchema = z.object({ vehiculoId: DecimalIdSchema.nullable() });
 
 @ApiTags('devices')
+@ApiBearerAuth('managementToken')
 @Controller('devices')
 export class DevicesController {
   constructor(private readonly service: DevicesService) {}

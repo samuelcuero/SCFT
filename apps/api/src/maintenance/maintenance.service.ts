@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateMaintenancePlanDto, RegisterMaintenanceDto } from './dto/maintenance.dto';
+import { mapAlert, mapMaintenance, mapMaintenancePlan } from './maintenance.mapper';
 
 @Injectable()
 export class MaintenanceService {
@@ -18,7 +19,7 @@ export class MaintenanceService {
       orderBy: { vehiculoId: 'asc' },
     });
 
-    return plans.map((p) => this.serializePlan(p));
+    return plans.map(mapMaintenancePlan);
   }
 
   async createPlan(dto: CreateMaintenancePlanDto) {
@@ -44,7 +45,7 @@ export class MaintenanceService {
     });
 
     this.logger.log(`Plan de mantenimiento creado: ${plan.id} - ${dto.nombreTarea}`);
-    return this.serializePlan(plan);
+    return mapMaintenancePlan(plan);
   }
 
   async registerMaintenance(dto: RegisterMaintenanceDto, registradoPor: bigint) {
@@ -68,7 +69,7 @@ export class MaintenanceService {
     });
 
     this.logger.log(`Mantenimiento registrado: ${mantenimiento.id} para plan ${dto.planId}`);
-    return this.serializeMaintenance(mantenimiento);
+    return mapMaintenance(mantenimiento);
   }
 
   async getMaintenanceHistory(vehiculoId: bigint, limitValue?: string) {
@@ -82,7 +83,7 @@ export class MaintenanceService {
       take: limit,
     });
 
-    return mantenimientos.map((m) => this.serializeMaintenance(m));
+    return mantenimientos.map(mapMaintenance);
   }
 
   async getAlerts(estado?: string) {
@@ -93,12 +94,7 @@ export class MaintenanceService {
       take: 50,
     });
 
-    return alertas.map((a) => ({
-      ...a,
-      id: a.id.toString(),
-      entidadId: a.entidadId.toString(),
-      atendidaPor: a.atendidaPor?.toString(),
-    }));
+    return alertas.map(mapAlert);
   }
 
   async attendAlert(alertId: bigint, userId: bigint) {
@@ -111,10 +107,10 @@ export class MaintenanceService {
     }
 
     if (alerta.estado !== 'PENDIENTE') {
-      return alerta;
+      return mapAlert(alerta);
     }
 
-    return this.prisma.client.alerta.update({
+    const updated = await this.prisma.client.alerta.update({
       where: { id: alertId },
       data: {
         estado: 'ATENDIDA',
@@ -122,31 +118,6 @@ export class MaintenanceService {
         atendidaPor: userId,
       },
     });
-  }
-
-  private serializePlan(plan: any) {
-    return {
-      ...plan,
-      id: plan.id.toString(),
-      vehiculoId: plan.vehiculoId.toString(),
-      intervaloKm: plan.intervaloKm?.toNumber?.() ?? plan.intervaloKm,
-      vehiculo: plan.vehiculo
-        ? { ...plan.vehiculo, id: plan.vehiculo.id.toString() }
-        : undefined,
-    };
-  }
-
-  private serializeMaintenance(m: any) {
-    return {
-      ...m,
-      id: m.id.toString(),
-      planId: m.planId.toString(),
-      vehiculoId: m.vehiculoId.toString(),
-      registradoPor: m.registradoPor.toString(),
-      kmAlMomento: m.kmAlMomento?.toNumber?.() ?? m.kmAlMomento,
-      plan: m.plan
-        ? { ...m.plan, id: m.plan.id.toString() }
-        : undefined,
-    };
+    return mapAlert(updated);
   }
 }

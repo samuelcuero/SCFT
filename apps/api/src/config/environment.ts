@@ -9,6 +9,8 @@ const EnvironmentSchema = z.object({
   REDIS_URL: z.string().url().optional(),
 });
 
+export type Environment = z.infer<typeof EnvironmentSchema>;
+
 export function validateEnvironment(input: Record<string, unknown>) {
   const result = EnvironmentSchema.safeParse(input);
   if (!result.success) {

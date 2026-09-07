@@ -1,22 +1,26 @@
 import { Controller, Get, Post, Param, Body, Query, BadRequestException } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiQuery } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiTags, ApiOperation, ApiResponse, ApiQuery } from '@nestjs/swagger';
 import { MaintenanceService } from './maintenance.service';
 import { CreateMaintenancePlanSchema, RegisterMaintenanceSchema } from './dto/maintenance.dto';
 import { ZodError } from 'zod';
 import { ParseBigIntIdPipe } from '../common/pipes/parse-bigint-id.pipe';
+import { DecimalIdSchema } from '../common/validation/decimal-id.schema';
 
 @ApiTags('maintenance')
+@ApiBearerAuth('managementToken')
 @Controller('maintenance')
 export class MaintenanceController {
   constructor(private readonly maintenanceService: MaintenanceService) {}
 
   @Get('plans')
   @ApiOperation({ summary: 'List maintenance plans' })
-  @ApiQuery({ name: 'vehiculoId', required: false, type: Number })
+  @ApiQuery({ name: 'vehiculoId', required: false, type: String, description: 'Positive decimal ID' })
   @ApiResponse({ status: 200, description: 'List of maintenance plans' })
   async getPlans(@Query('vehiculoId') vehiculoId?: string) {
-    if (vehiculoId !== undefined && !/^[1-9]\d*$/.test(vehiculoId)) throw new BadRequestException('vehiculoId debe ser un entero decimal positivo');
-    return this.maintenanceService.getPlans(vehiculoId ? BigInt(vehiculoId) : undefined);
+    if (vehiculoId === undefined) return this.maintenanceService.getPlans();
+    const parsed = DecimalIdSchema.safeParse(vehiculoId);
+    if (!parsed.success) throw new BadRequestException({ message: 'vehiculoId inválido', errors: parsed.error.issues });
+    return this.maintenanceService.getPlans(BigInt(parsed.data));
   }
 
   @Post('plans')

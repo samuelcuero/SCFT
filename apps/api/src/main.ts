@@ -5,12 +5,15 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { ApiExceptionFilter } from './common/filters/api-exception.filter';
 import { correlationIdMiddleware } from './common/middleware/correlation-id.middleware';
 import { requestLoggerMiddleware } from './common/middleware/request-logger.middleware';
+import { ConfigService } from '@nestjs/config';
+import type { Environment } from './config/environment';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
+  const configuration = app.get(ConfigService<Environment, true>);
 
   app.enableCors({
-    origin: process.env.CORS_ORIGINS?.split(',').map((origin) => origin.trim()) ?? ['http://localhost:3000'],
+    origin: configuration.get('CORS_ORIGINS', { infer: true }).split(',').map((origin) => origin.trim()),
     credentials: true,
   });
   app.use(correlationIdMiddleware);
@@ -37,9 +40,12 @@ async function bootstrap() {
   const document = SwaggerModule.createDocument(app, config);
   SwaggerModule.setup('docs', app, document);
 
-  const port = process.env.PORT || 4001;
+  const port = configuration.get('PORT', { infer: true });
   await app.listen(port);
   console.log(`SCTF API running on http://localhost:${port}`);
   console.log(`Swagger docs at http://localhost:${port}/docs`);
 }
-void bootstrap();
+void bootstrap().catch((error: unknown) => {
+  console.error(error instanceof Error ? error.message : 'SCTF API startup failed');
+  process.exitCode = 1;
+});

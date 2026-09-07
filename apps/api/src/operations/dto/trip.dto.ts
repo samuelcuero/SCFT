@@ -1,8 +1,9 @@
 import { z } from 'zod';
+import { DecimalIdSchema } from '../../common/validation/decimal-id.schema';
 
 export const CreateTripSchema = z.object({
-  vehiculoId: z.string().regex(/^[1-9]\d*$/),
-  conductorId: z.string().regex(/^[1-9]\d*$/),
+  vehiculoId: DecimalIdSchema,
+  conductorId: DecimalIdSchema,
   origen: z.string().min(1).max(200),
   destino: z.string().min(1).max(200),
   fechaInicio: z.string().datetime().optional(),

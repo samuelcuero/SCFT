@@ -124,6 +124,7 @@ export class OperationsService {
       const viaje = await tx.viaje.findUnique({ where: { id } });
       if (!viaje) throw new NotFoundException(`Viaje ${id} no encontrado`);
       if (viaje.estado !== 'EN_CURSO') throw new ConflictException(`El viaje está ${viaje.estado}`);
+      if (viaje.kmInicial === null) throw new ConflictException('El viaje no tiene kilometraje inicial');
       if (kmFinal < Number(viaje.kmInicial)) throw new ConflictException('kmFinal no puede ser menor que kmInicial');
       await tx.viaje.update({ where: { id }, data: { estado: 'FINALIZADO', fechaFinReal: new Date(), kmFinal } });
       await tx.vehiculo.update({ where: { id: viaje.vehiculoId }, data: { estado: 'DISPONIBLE' } });

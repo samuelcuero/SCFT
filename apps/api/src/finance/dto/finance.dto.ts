@@ -1,8 +1,9 @@
 import { z } from 'zod';
+import { DecimalIdSchema } from '../../common/validation/decimal-id.schema';
 
 export const CreateExpenseSchema = z.object({
-  viajeId: z.string().regex(/^[1-9]\d*$/),
-  categoriaId: z.string().regex(/^[1-9]\d*$/),
+  viajeId: DecimalIdSchema,
+  categoriaId: DecimalIdSchema,
   valor: z.number().min(0),
   fechaGasto: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   descripcion: z.string().optional(),
@@ -12,7 +13,7 @@ export const CreateExpenseSchema = z.object({
 export type CreateExpenseDto = z.infer<typeof CreateExpenseSchema>;
 
 export const CreateIncomeSchema = z.object({
-  viajeId: z.string().regex(/^[1-9]\d*$/),
+  viajeId: DecimalIdSchema,
   concepto: z.string().min(1).max(80),
   valor: z.number().min(0),
 });

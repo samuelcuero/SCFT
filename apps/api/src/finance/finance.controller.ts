@@ -1,11 +1,12 @@
 import { Controller, Get, Post, Param, Body, BadRequestException } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { FinanceService } from './finance.service';
 import { CreateExpenseSchema, CreateIncomeSchema, CloseTripFinanciallySchema } from './dto/finance.dto';
 import { ZodError } from 'zod';
 import { ParseBigIntIdPipe } from '../common/pipes/parse-bigint-id.pipe';
 
 @ApiTags('finance')
+@ApiBearerAuth('managementToken')
 @Controller('finance')
 export class FinanceController {
   constructor(private readonly financeService: FinanceService) {}

@@ -1,5 +1,5 @@
 import { Controller, Get, Post, Patch, Param, Body, Query } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiQuery } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiTags, ApiOperation, ApiResponse, ApiQuery } from '@nestjs/swagger';
 import { OperationsService } from './operations.service';
 import { CreateTripSchema } from './dto/trip.dto';
 import { ZodError } from 'zod';
@@ -10,6 +10,7 @@ import { z } from 'zod';
 const FinishTripSchema = z.object({ kmFinal: z.number().min(0) });
 
 @ApiTags('operations')
+@ApiBearerAuth('managementToken')
 @Controller('trips')
 export class OperationsController {
   constructor(private readonly operationsService: OperationsService) {}

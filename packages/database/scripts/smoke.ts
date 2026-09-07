@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import { Client } from 'pg';
 import { resolve } from 'node:path';
+import { compareMigrations, loadMigrations } from '../src/migrations';
 
 try { process.loadEnvFile(resolve(process.cwd(), '../../apps/api/.env')); }
 catch { /* The explicit missing-variable check below provides the actionable error. */ }
@@ -19,10 +20,12 @@ async function main() {
   if (!process.env.MANAGEMENT_API_KEY) throw new Error('MANAGEMENT_API_KEY is required');
   const client = new Client({ connectionString: process.env.DATABASE_URL });
   await client.connect();
-  const migrations = await client.query<{ count: string }>('SELECT count(*)::text AS count FROM sctf_schema_migrations');
+  const migrations = await client.query<{ version: number; filename: string; checksum: string }>('SELECT version, filename, checksum FROM sctf_schema_migrations ORDER BY version');
   await client.end();
-  if (Number(migrations.rows[0]?.count) < 7) throw new Error('Database migrations are incomplete');
-  console.log(`OK database (${migrations.rows[0].count} migrations)`);
+  const expected = await loadMigrations(resolve(process.cwd(), 'migrations'));
+  const comparison = compareMigrations(expected, migrations.rows);
+  if (comparison.status !== 'current') throw new Error(`Database migrations are ${comparison.status}`);
+  console.log(`OK database (${comparison.appliedCount} migrations, checksums current)`);
 
   await expectHttp(`${apiUrl}/health/ready`);
   await expectHttp(`${apiUrl}/vehicles`, { headers: { Authorization: `Bearer ${process.env.MANAGEMENT_API_KEY}` } });

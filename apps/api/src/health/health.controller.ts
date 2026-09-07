@@ -10,7 +10,7 @@ export class HealthController {
   constructor(private readonly healthService: HealthService) {}
 
   @Get()
-  @ApiOperation({ summary: 'Health check endpoint' })
+  @ApiOperation({ summary: 'Deprecated readiness alias', deprecated: true })
   @ApiResponse({ status: 200, description: 'Service is healthy' })
   @ApiResponse({ status: 503, description: 'Service is unhealthy' })
   async check(): Promise<HealthCheckResult> {
@@ -18,9 +18,14 @@ export class HealthController {
   }
 
   @Get('live')
+  @ApiOperation({ summary: 'Process liveness without dependency access' })
+  @ApiResponse({ status: 200, description: 'Process is live' })
   live() { return this.healthService.live(); }
 
   @Get('ready')
+  @ApiOperation({ summary: 'Database and exact migration readiness' })
+  @ApiResponse({ status: 200, description: 'Service is ready' })
+  @ApiResponse({ status: 503, description: 'Database unavailable or migration state differs' })
   async ready() { return this.requireReady(); }
 
   private async requireReady() {

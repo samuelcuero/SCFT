@@ -22,14 +22,14 @@ Este documento define la estrategia de migraciones de base de datos para el SCTF
 ### 2.1 Numeración
 
 ```text
-db/migrations/
+packages/database/migrations/
 ├── V001__baseline_seguridad.sql
 ├── V002__flota_viajes.sql
 ├── V003__finanzas.sql
 ├── V004__telemetria.sql
 ├── V005__mantenimiento_alertas.sql
 ├── V006__auditoria_config.sql
-├── V007__cierres_financieros.sql
+├── V007__integridad_vertical_slice.sql
 └── R__refresh_indicadores.sql
 ```
 

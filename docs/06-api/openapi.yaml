@@ -11,9 +11,23 @@ paths:
   /health:
     get:
       security: []
-      summary: Estado de la API y sus dependencias
+      deprecated: true
+      summary: Alias temporal del readiness
       responses:
-        '200': { description: Servicio saludable }
+        '200': { description: Servicio listo, content: { application/json: { schema: { $ref: '#/components/schemas/Readiness' } } } }
+        '503': { $ref: '#/components/responses/Error' }
+  /health/live:
+    get:
+      security: []
+      summary: Liveness del proceso sin consultar dependencias
+      responses:
+        '200': { description: Proceso activo, content: { application/json: { schema: { $ref: '#/components/schemas/Liveness' } } } }
+  /health/ready:
+    get:
+      security: []
+      summary: Readiness de base de datos y migraciones exactas
+      responses:
+        '200': { description: Servicio listo, content: { application/json: { schema: { $ref: '#/components/schemas/Readiness' } } } }
         '503': { $ref: '#/components/responses/Error' }
   /vehicles:
     get:
@@ -123,7 +137,10 @@ paths:
         - { name: to, in: query, schema: { type: string, format: date-time } }
       responses: { '200': { description: Ruta y distancia } }
   /maintenance/plans:
-    get: { summary: Listar planes de mantenimiento, responses: { '200': { description: Planes } } }
+    get:
+      summary: Listar planes de mantenimiento
+      parameters: [{ name: vehiculoId, in: query, schema: { $ref: '#/components/schemas/Id' } }]
+      responses: { '200': { description: Planes } }
     post: { summary: Crear plan de mantenimiento, responses: { '201': { description: Plan creado }, '400': { $ref: '#/components/responses/Error' } } }
   /maintenance/vehicles/{id}/history:
     get:
@@ -181,7 +198,7 @@ components:
         marca: { type: string }
         modelo: { type: string }
         tipo: { type: string }
-        anio: { type: integer }
+        anio: { type: integer, nullable: true }
         odometroActualKm: { type: number }
         estado: { type: string, enum: [DISPONIBLE, EN_RUTA, EN_MANTENIMIENTO, FUERA_SERVICIO] }
     CreateVehicle:
@@ -214,6 +231,26 @@ components:
         fechaFinPrevista: { type: string, format: date-time }
         kmInicial: { type: number, minimum: 0 }
         fleteBruto: { type: number, minimum: 0, default: 0 }
+    Liveness:
+      type: object
+      required: [status, timestamp, uptime]
+      properties:
+        status: { type: string, enum: [live] }
+        timestamp: { type: string, format: date-time }
+        uptime: { type: number }
+    Readiness:
+      type: object
+      required: [status, database, migrations, migrationIssues, expectedMigrations, appliedMigrations, redis, timestamp, uptime]
+      properties:
+        status: { type: string, enum: [ok] }
+        database: { type: string, enum: [connected] }
+        migrations: { type: string, enum: [current] }
+        migrationIssues: { type: array, items: { type: string } }
+        expectedMigrations: { type: integer, minimum: 0 }
+        appliedMigrations: { type: integer, minimum: 0 }
+        redis: { type: string, enum: [not_configured] }
+        timestamp: { type: string, format: date-time }
+        uptime: { type: number }
     TelemetryPosition:
       type: object
       required: [idMensaje, tDispositivo, lat, lng, precisionM]
