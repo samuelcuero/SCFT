@@ -61,6 +61,7 @@ pnpm build
 | Puerto 3000, 4001, 5432 o 6379 ocupado | Otro proceso usa el puerto | Detenga el proceso o ajuste la configuración explícitamente |
 | Mapa no disponible | Falta token Mapbox | Configure `NEXT_PUBLIC_MAPBOX_TOKEN`; el resto de la ficha funciona |
 | Readiness indica migraciones faltantes, extra o modificadas | El estado aplicado difiere de los SQL locales | Ejecute `pnpm --filter @sctf/database db:status`; restaure SQL modificados o aplique los pendientes |
+| `Cannot find module './NNN.js'` desde `.next/server` | Artefactos de desarrollo/producción antiguos o mezclados | Detenga Next y ejecute `pnpm --filter @sctf/web clean`; desarrollo usa `.next-dev` y producción usa `.next` |
 
 ## Autenticación técnica temporal
 
