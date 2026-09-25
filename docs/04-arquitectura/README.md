@@ -21,7 +21,7 @@ Transformar los requisitos (`SRS.md`) y el análisis (`domain-model.md`) en deci
 | `04-vistas-especializadas/data-architecture.md` | Zonas de datos, consistencia, retención, backups |
 | `04-vistas-especializadas/security-architecture.md` | AuthN/AuthZ, RBAC + delegación RN-005, auditoría |
 | `04-vistas-especializadas/integration-architecture.md` | GPS/GPRS, mapas, correo, futuras integraciones |
-| `04-vistas-especializadas/deployment-architecture.md` | Entornos, topología, CI/CD, observabilidad, continuidad |
+| `04-vistas-especializadas/deployment-architecture.md` | Vista lógica conceptual de despliegue; supuestos históricos, ver actualización operativa en [`07-despliegue/`](../07-despliegue/README.md) |
 | `05-decisiones/ADR-*.md` | Registros de decisiones (ver índice abajo) |
 | `06-calidad-y-restricciones/quality-attributes.md` | Atributos de calidad como escenarios |
 | `06-calidad-y-restricciones/constraints.md` | Restricciones técnicas/negocio/equipo/capacidad |
@@ -43,8 +43,9 @@ Transformar los requisitos (`SRS.md`) y el análisis (`domain-model.md`) en deci
 | [ADR-010](05-decisiones/ADR-010-cierre-financiero.md) | Cierre financiero y reapertura | ✅ Aceptada |
 | [ADR-DB-001](05-decisiones/ADR-DB-001-estrategia-base-datos.md) | Estrategia de base de datos | 🔶 Propuesta |
 | [ADR-011](05-decisiones/ADR-011-fuente-telemetria-movil.md) | Fuente de telemetría móvil (smartphone MVP) | ✅ Aceptada para MVP / 🔶 Validación de campo pendiente |
+| [ADR-012](05-decisiones/ADR-012-despliegue-administrado.md) | Despliegue administrado para piloto y producción | 🔶 Propuesta recomendada; validación pendiente |
 
-Próximos ADRs previstos: proveedor de mapas elegido, framework frontend, mecanismo tiempo-real (DA-006), política retención (DA-007), tecnología de cola (DA-010), tecnología del cliente móvil (DA-012).
+Pendientes principales: DA-003 (imputación), DA-005 (capacidad), DA-007 (retención) y la materialización de la cola de DA-010. ADR-012 registra la propuesta de despliegue; ver `docs/07-despliegue/` para el plan operativo.
 
 ## 4. Convenciones
 

@@ -1,25 +1,49 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+<<<<<<< HEAD
 import { ApiError, apiRequest } from '@/lib/api';
+=======
+import { redirect } from 'next/navigation';
+import { apiRequest, toApiError } from '@/lib/api';
+>>>>>>> 25ecd98364cc04e0a740d3fdfc84f8bc57ac4060
 
 const text = (data: FormData, name: string) => String(data.get(name) ?? '').trim();
 const number = (data: FormData, name: string) => Number(data.get(name));
 
+<<<<<<< HEAD
 export interface ActionResult {
   success: boolean;
   message: string;
   redirect?: string;
+=======
+async function mutate(path: string, request: () => Promise<unknown>) {
+  const [pathname, existingQuery = ''] = path.split('?');
+  const params = new URLSearchParams(existingQuery);
+  params.set('success', 'Operación completada');
+  let destination = `${pathname}?${params}`;
+  try { await request(); revalidatePath(pathname); revalidatePath('/'); }
+  catch (error) { const message = toApiError(error).message; params.delete('success'); params.set('error', message); destination = `${pathname}?${params}`; }
+  redirect(destination);
+>>>>>>> 25ecd98364cc04e0a740d3fdfc84f8bc57ac4060
 }
 
 async function handleAction(request: () => Promise<unknown>): Promise<ActionResult> {
   try {
+<<<<<<< HEAD
     await request();
     revalidatePath('/');
     return { success: true, message: 'Operación completada' };
   } catch (error) {
     const message = error instanceof ApiError ? error.message : 'No fue posible completar la operación';
     return { success: false, message };
+=======
+    const result = await apiRequest<{ deviceKey: string; warning: string }>('/devices', { method: 'POST', body: JSON.stringify({ serie: text(data, 'serie'), vehiculoId: vehicleId || undefined }) });
+    revalidatePath('/vehicles');
+    return { deviceKey: result.deviceKey, warning: result.warning };
+  } catch (cause) {
+    return { error: toApiError(cause, 'No fue posible provisionar el dispositivo').message };
+>>>>>>> 25ecd98364cc04e0a740d3fdfc84f8bc57ac4060
   }
 }
 

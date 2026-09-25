@@ -7,7 +7,12 @@ describe('environment validation', () => {
   };
 
   it('coerces defaults for a valid environment', () => {
-    expect(validateEnvironment(valid)).toMatchObject({ PORT: 4001, CORS_ORIGINS: 'http://localhost:3000' });
+    expect(validateEnvironment(valid)).toMatchObject({
+      PORT: 4001,
+      CORS_ORIGINS: 'http://localhost:3000',
+      PUBLIC_API_URL: 'http://localhost:4001/api/v1',
+      TELEMETRY_INTERVAL_SECONDS: 30,
+    });
   });
 
   it('reports variable names without leaking values', () => {

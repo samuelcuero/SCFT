@@ -13,16 +13,16 @@ Cada fabricante de rastreadores habla su protocolo (HTTP JSON, TCP binario, est�
 
 **Protocolo canónico propio sobre HTTPS JSON** — contrato en `docs/06-api/openapi.yaml`:
 
-- Endpoint de ingesta: **`POST /api/v1/telemetry/positions`** (lotes de posiciones, candidato de tamaño ≤500 tramas).
-- **Autenticación a nivel de dispositivo** (`X-Device-Key` / device token): el smartphone se autentica como **dispositivo**, nunca con la sesión del conductor (el conductor no es usuario del sistema, D-T07). Credenciales separadas de Clerk (identidad de usuarios web).
+- Endpoints canónicos: JSON **`POST /api/v1/telemetry/positions`** para simuladores/integraciones y adaptador OsmAnd **`GET /api/v1/telemetry/osmand`** para el SDK.
+- **Autenticación a nivel de dispositivo:** `X-Device-Key` en JSON/control y la misma clave opaca como query `id` en OsmAnd. Nunca es la sesión del conductor.
 - **Validación estricta con Zod** en ingesta: latitud, longitud, timestamp, accuracy obligatorios; batteryLevel, speed, heading opcionales pero validados. Nunca confiar en datos del dispositivo.
 - **Idempotencia obligatoria**: clave de deduplicación `deviceId + timestamp` para tolerar reintentos del cliente móvil (buffering offline del SDK + retransmisión).
 - Campos desconocidos del tercero se conservan en `extra/payload_original` (tolerancia, no rechazo).
-- Adaptadores por protocolo (TCP binario u otros) quedan definidos como extensión futura que alimenta la misma cola.
+- El adaptador OsmAnd normaliza al mismo servicio transaccional. TCP binario u otros quedan como extensión futura.
 
 ### Emisores del MVP
 
-El emisor primario es la **app móvil propietaria (React Native + Traccar Client SDK)**, sin intermediarios (sin Traccar Server). Proveedores externos con plataforma podrán reenviar (webhook) al mismo contrato como extensión futura.
+El emisor primario es la **app móvil propietaria (React Native + Traccar Client SDK)**, sin Traccar Server, mediante el adaptador OsmAnd. Proveedores externos podrán usar el contrato JSON como extensión futura.
 
 ## Alternativas consideradas
 

@@ -83,9 +83,9 @@
 - **Actor principal:** Dispositivo de telemetría móvil (smartphone — app propietaria React Native + Traccar Client SDK)
 - **Objetivo:** transmitir posiciones de forma automática, sin intervención del conductor, a la frecuencia nominal de 30 segundos.
 - **Precondiciones:** dispositivo asociado a un vehículo (UC-018) y con credencial de dispositivo válida (RF-103); aplicación de rastreo activa y con permisos de ubicación y segundo plano.
-- **Flujo principal:** adquirir posición por GPS/GNSS → validar en origen → transmitir por HTTPS al contrato de ingesta (`POST /api/v1/telemetry/positions`) con `X-Device-Key` → 202 aceptado → continuar periódicamente cada 30 s.
+- **Flujo principal:** adquirir posición por GPS/GNSS → transmitir mediante OsmAnd HTTPS (`GET /api/v1/telemetry/osmand`) usando la clave opaca como `id` → 200 confirmado → continuar con intervalo nominal de 30 s.
 - **Flujos alternativos:** sin conectividad → buffer local del SDK y retransmisión idempotente al reconectar (RF-102); GPS sin señal → no se transmite posición; app detenida → el sistema detecta silencio (RF-101).
-- **Postcondición:** posición disponible en la cola de ingesta.
+- **Postcondición:** mensaje procesado transaccionalmente; posición persistida si está asociada y supera calidad.
 - **Requisitos:** RF-045, RF-047, RF-048, RF-095, RF-096, RF-102, RF-103, RF-104; RNF-063, RNF-064, RNF-066, RNF-067.
 
 ## UC-018. Asociar dispositivo móvil a vehículo (ADR-011)

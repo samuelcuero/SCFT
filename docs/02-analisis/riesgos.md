@@ -101,9 +101,8 @@ alerta; verificación de permisos al asociar el dispositivo (UC-018).
 
 ## R-015. Restricción de ejecución en segundo plano
 Android/iOS pueden suspender la app con pantalla apagada. **Mitigación:**
-RNF-063 como requisito; **mitigación validada** en prueba de campo VT-TELE-001
-(pantalla apagada, 30 s, recepción continua); el SDK gestiona el servicio en
-primer plano con notificación persistente.
+RNF-063 como requisito; VT-TELE-001 debe validar pantalla apagada y continuidad.
+El SDK gestiona el servicio en primer plano con notificación persistente.
 
 ## R-016. Pérdida de internet
 Retraso o acumulación de posiciones. **Mitigación:** buffer local del SDK y

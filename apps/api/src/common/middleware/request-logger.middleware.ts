@@ -9,7 +9,8 @@ export function requestLoggerMiddleware(request: Request, response: Response, ne
     const durationMs = Number(process.hrtime.bigint() - startedAt) / 1_000_000;
     logger.log(JSON.stringify({
       method: request.method,
-      path: request.originalUrl,
+      // Query parameters can contain opaque tracker credentials (OsmAnd `id`).
+      path: request.path,
       status: response.statusCode,
       durationMs: Number(durationMs.toFixed(1)),
       correlationId: request.headers['x-correlation-id'],

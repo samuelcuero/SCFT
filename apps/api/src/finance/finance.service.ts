@@ -1,13 +1,18 @@
-import { Injectable, NotFoundException, BadRequestException, Logger } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, ConflictException, Logger } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateExpenseDto, CreateIncomeDto, CloseTripFinanciallyDto } from './dto/finance.dto';
 import { mapAuthorizedReopening, mapExpense, mapExpenseCategory, mapFinancialClose, mapIncome } from './finance.mapper';
+import { LocalActorService } from '../actors/local-actor.service';
 
 @Injectable()
 export class FinanceService {
   private readonly logger = new Logger(FinanceService.name);
 
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly localActor: LocalActorService,
+  ) {}
 
   async getCategories() {
     const categories = await this.prisma.client.categoriaGasto.findMany({
@@ -17,7 +22,7 @@ export class FinanceService {
     return categories.map(mapExpenseCategory);
   }
 
-  async createExpense(dto: CreateExpenseDto, creadoPor: bigint) {
+  async createExpense(dto: CreateExpenseDto) {
     const viaje = await this.prisma.client.viaje.findUnique({
       where: { id: BigInt(dto.viajeId) },
     });
@@ -25,6 +30,12 @@ export class FinanceService {
     if (!viaje) {
       throw new NotFoundException(`Viaje ${dto.viajeId} no encontrado`);
     }
+    const category = await this.prisma.client.categoriaGasto.findUnique({
+      where: { id: BigInt(dto.categoriaId) },
+      select: { activo: true },
+    });
+    if (!category) throw new NotFoundException(`Categoría ${dto.categoriaId} no encontrada`);
+    if (!category.activo) throw new ConflictException(`Categoría ${dto.categoriaId} está inactiva`);
 
     const gasto = await this.prisma.client.gasto.create({
       data: {
@@ -41,7 +52,7 @@ export class FinanceService {
     return mapExpense(gasto);
   }
 
-  async createIncome(dto: CreateIncomeDto, creadoPor: bigint) {
+  async createIncome(dto: CreateIncomeDto) {
     const viaje = await this.prisma.client.viaje.findUnique({
       where: { id: BigInt(dto.viajeId) },
     });
@@ -55,7 +66,7 @@ export class FinanceService {
         viajeId: BigInt(dto.viajeId),
         concepto: dto.concepto,
         valor: dto.valor,
-        creadoPor,
+        creadoPor: await this.localActor.resolveId(),
       },
     });
 
@@ -78,24 +89,29 @@ export class FinanceService {
 
     const totalGastos = viaje.gastos
       .filter((g) => g.estado === 'REGISTRADO')
-      .reduce((sum, g) => sum + Number(g.valor), 0);
+      .reduce((sum, g) => sum.plus(g.valor), new Prisma.Decimal(0));
 
     const totalIngresos = viaje.ingresos
       .filter((i) => i.estado === 'REGISTRADO')
-      .reduce((sum, i) => sum + Number(i.valor), 0);
+      .reduce((sum, i) => sum.plus(i.valor), new Prisma.Decimal(0));
+
+    const margenNeto = totalIngresos.minus(totalGastos);
+    const margenPct = totalIngresos.isZero()
+      ? new Prisma.Decimal(0)
+      : margenNeto.dividedBy(totalIngresos).times(100);
 
     return {
       viajeId: viajeId.toString(),
-      totalGastos,
-      totalIngresos,
-      margenNeto: totalIngresos - totalGastos,
-      margenPct: totalIngresos > 0 ? ((totalIngresos - totalGastos) / totalIngresos) * 100 : 0,
+      totalGastos: totalGastos.toNumber(),
+      totalIngresos: totalIngresos.toNumber(),
+      margenNeto: margenNeto.toNumber(),
+      margenPct: margenPct.toNumber(),
       gastos: viaje.gastos.map(mapExpense),
       ingresos: viaje.ingresos.map(mapIncome),
     };
   }
 
-  async closeTripFinancially(viajeId: bigint, dto: CloseTripFinanciallyDto, cerradoPor: bigint) {
+  async closeTripFinancially(viajeId: bigint, dto: CloseTripFinanciallyDto) {
     const viaje = await this.prisma.client.viaje.findUnique({
       where: { id: viajeId },
     });
@@ -118,12 +134,19 @@ export class FinanceService {
       throw new BadRequestException(`Viaje ${viajeId} no tiene kilometraje para el cierre`);
     }
 
+    const snapshot: Prisma.InputJsonObject = {
+      viajeId: financials.viajeId,
+      totalGastos: financials.totalGastos,
+      totalIngresos: financials.totalIngresos,
+      margenNeto: financials.margenNeto,
+      margenPct: financials.margenPct,
+    };
     const cierre = await this.prisma.client.cierreFinanciero.create({
       data: {
         viajeId,
-        cerradoPor,
+        cerradoPor: await this.localActor.resolveId(),
         kmAlCierre,
-        indicadoresSnapshot: financials as any,
+        indicadoresSnapshot: snapshot,
         observaciones: dto.observaciones,
       },
     });
@@ -137,7 +160,7 @@ export class FinanceService {
     return mapFinancialClose(cierre);
   }
 
-  async reopenTrip(viajeId: bigint, motivo: string, autorizadoPor: bigint) {
+  async reopenTrip(viajeId: bigint, motivo: string) {
     const cierre = await this.prisma.client.cierreFinanciero.findUnique({
       where: { viajeId },
     });
@@ -149,7 +172,7 @@ export class FinanceService {
     const reapertura = await this.prisma.client.reaperturaAutorizada.create({
       data: {
         cierreId: cierre.id,
-        autorizadoPor,
+        autorizadoPor: await this.localActor.resolveId(),
         motivo,
         camposModificados: { reopened: true },
       },

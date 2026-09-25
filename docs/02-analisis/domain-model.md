@@ -57,7 +57,7 @@ contexto accede a la base de datos de otro.
 
 ### 3.4 Mensaje/Posición (Telemetría)
 
-> **Estado (ADR-011 — arquitectura aprobada tras VT-TELE-001):** fuente MVP =
+> **Estado (ADR-011; validación física VT-TELE-001 pendiente):** fuente MVP =
 > smartphone del conductor (`MOBILE_GPS`), app propietaria React Native +
 > Traccar Client SDK, frecuencia nominal 30 s (DA-004 resuelta), ingesta directa
 > sin Traccar Server (DA-012 resuelta). Timestamps siempre en **UTC**.

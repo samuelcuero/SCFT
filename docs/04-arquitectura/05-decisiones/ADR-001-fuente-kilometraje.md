@@ -65,7 +65,7 @@ Definir umbral de salto válido por trama, umbral de discrepancia física-sistem
 ## Nota MVP — fuente móvil (ADR-011, ejecución práctica)
 
 Con la decisión de ADR-011 (smartphone como fuente de telemetría del MVP,
-**aprobada tras VT-TELE-001**), el dispositivo **no reporta odómetro**
+**adoptada; VT-TELE-001 pendiente**), el dispositivo **no reporta odómetro**
 (`odometro_reportado_km` vacío): la opción B ("Reportado por dispositivo") queda
 **sin fuente real durante el MVP**.
 

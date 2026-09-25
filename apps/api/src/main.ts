@@ -29,6 +29,7 @@ async function bootstrap() {
     .setVersion('1.0')
     .addBearerAuth({ type: 'http', scheme: 'bearer' }, 'managementToken')
     .addApiKey({ type: 'apiKey', in: 'header', name: 'X-Device-Key' }, 'deviceKey')
+    .addApiKey({ type: 'apiKey', in: 'query', name: 'id' }, 'trackerCredential')
     .addTag('health', 'Health check endpoints')
     .addTag('fleet', 'Fleet management (vehicles, drivers)')
     .addTag('telemetry', 'Telemetry ingestion and queries')

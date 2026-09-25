@@ -12,6 +12,7 @@ export const TelemetryPositionSchema = z.object({
   movimiento: z.boolean().optional(),
   nivelBateria: z.number().int().min(0).max(100).optional(),
   odometroReportadoKm: z.number().min(0).optional(),
+  reportedValid: z.boolean().optional(),
   payloadOriginal: z.record(z.string(), z.unknown()).optional(),
 });
 

@@ -1,16 +1,16 @@
 # ADR-011 — Uso del smartphone como fuente de telemetría (MVP)
 
 - **ID:** ADR-011
-- **Fecha:** 2026-08-27 (Actualizado: 2026-08-28 tras prueba de campo VT-TELE-001)
+- **Fecha:** 2026-08-27 (Actualizado: 2026-09-11 para integración SDK)
 - **Estado:** ✅ Aceptada para MVP (Arquitectura aprobada para MVP)
 - **Contexto de origen:** Restricciones de presupuesto del MVP, RF-045..052, RF-095..101, DA-004 (resuelta), DA-012 (resuelta)
 - **Tecnología del cliente móvil:** App móvil propietaria mínima en **React Native + TypeScript** integrando **Traccar Client SDK**
-- **Frecuencia nominal de telemetría:** **30 segundos** (validada en prueba de campo VT-TELE-001 con pantalla apagada en segundo plano)
+- **Frecuencia nominal de telemetría:** **30 segundos** (objetivo inicial; validación física VT-TELE-001 pendiente)
 
 > **Decisión oficial de arquitectura para el MVP:**
 > - **Fuente móvil oficial:** Smartphone del conductor con GPS/GNSS como fuente primaria de telemetría.
 > - **Motor de rastreo:** Traccar Client SDK integrado en aplicación móvil React Native propietaria (gestiona segundo plano, persistencia local y reintentos automáticos sin conexión).
-> - **Sin dependencia de Traccar Server:** La aplicación móvil transmite directamente al backend NestJS del SCTF mediante HTTPS (`POST /api/v1/telemetry/positions`).
+> - **Sin dependencia de Traccar Server:** La aplicación transmite mediante OsmAnd HTTPS a `GET /api/v1/telemetry/osmand`; el JSON POST queda para simuladores.
 > - **Frecuencia nominal:** 30 segundos cerrada y aprobada. (20 s descartado para MVP por balance óptimo de consumo de batería, datos y volumen de almacenamiento: ≈960 posiciones/viaje de 8 h).
 > - **Principio arquitectónico:** El smartphone es únicamente el sensor de adquisición y transmisión. Toda la lógica de negocio, validación (Zod), filtrado de espurias, cálculo de distancias ($\sum d(P_i, P_{i+1})$), máquinas de estado y persistencia reside exclusivamente en el backend del SCTF.
 
@@ -29,10 +29,9 @@ requerida del conductor durante la operación**: el conductor no es usuario del 
 (RN-004, D-T07) y no debe responsabilizarse del registro manual de posiciones,
 distancias ni eventos de ruta.
 
-La prueba de campo **VT-TELE-001** completó la validación técnica requerida:
-- Rastreo en segundo plano con pantalla apagada continuo y estable.
-- Intervalo nominal de 30 segundos validado con recepción continua.
-- Almacenamiento local en el dispositivo ante pérdida de cobertura celular y retransmisión idempotente al reconectar.
+La prueba de campo **VT-TELE-001 está pendiente**. Debe comprobar rastreo con
+pantalla apagada, frecuencia efectiva, almacenamiento offline/retransmisión,
+consumo y restricciones específicas del fabricante Android.
 
 ## Decisión
 
@@ -46,17 +45,13 @@ La prueba de campo **VT-TELE-001** completó la validación técnica requerida:
    de Traccar para React Native para resolver la persistencia local SQLite/offline,
    la gestión de ciclo de vida en segundo plano (Android Foreground Service / iOS background location)
    y los reintentos ante desconexión.
-4. **Ingesta directa sin intermediarios:** La aplicación móvil transmite directamente
-   a la API de Telemetría del SCTF (`POST /api/v1/telemetry/positions`) mediante HTTPS y
-   autenticación a nivel de dispositivo (`X-Device-Key` / device token). No se despliega ni
-   se depende de Traccar Server.
+4. **Ingesta directa sin intermediarios:** La aplicación transmite OsmAnd al
+   adaptador `GET /api/v1/telemetry/osmand` mediante HTTPS, usando la clave opaca
+   como `id`. El JSON POST se conserva para simuladores. No se despliega Traccar Server.
 5. **Frecuencia de muestreo y transmisión:** Frecuencia fija nominal de **30 segundos**.
    El intervalo de 20 segundos queda como parámetro de configuración futura, no para el MVP.
-6. **Pipeline de procesamiento asíncrono:**
-   - Ingesta rápida con validación de esquema con **Zod** y control de idempotencia (`deviceId + timestamp`).
-   - Encolamiento inmediato en **Redis / BullMQ**.
-   - Procesamiento en workers asíncronos: descarte de espurias (precisión > umbral, salto inverosímil),
-     cálculo de distancia incremental, actualización de estado de vehículo y persistencia en **TimescaleDB**.
+6. **Pipeline actual:** adaptación/validación, idempotencia y persistencia se
+   ejecutan dentro de una transacción. Redis/BullMQ y workers siguen planificados.
 
 ## Arquitectura resultante
 
@@ -68,8 +63,8 @@ La prueba de campo **VT-TELE-001** completó la validación técnica requerida:
 │           └── Traccar Client SDK (Background + Offline)   │
 │                 └── GPS/GNSS (30 s nominal interval)      │
 └─────────────────────────────┬─────────────────────────────┘
-                              │ HTTPS (POST /api/v1/telemetry/positions)
-                              │ Autenticación X-Device-Key (Device Token)
+                              │ HTTPS (GET /api/v1/telemetry/osmand)
+                              │ Query id = credencial opaca
                               ▼
 ┌───────────────────────────────────────────────────────────┐
 │                    SCTF Backend (NestJS)                  │

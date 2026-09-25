@@ -15,7 +15,7 @@ es establecer una base verificable para el diseño y la implementacion.
 
 La V1 cubre acceso, flota, conductores, viajes, ingresos, gastos variables y
 fijos, rentabilidad, telemetria (fuente MVP: GPS/GNSS del smartphone del
-conductor, ADR-011 — arquitectura aprobada tras VT-TELE-001, con app propietaria
+conductor, ADR-011 — arquitectura adoptada con VT-TELE-001 pendiente, con app propietaria
 React Native + Traccar Client SDK y frecuencia nominal de 30 s), monitoreo,
 mantenimiento preventivo, alertas, reportes, dashboard, auditoria y configuracion.
 

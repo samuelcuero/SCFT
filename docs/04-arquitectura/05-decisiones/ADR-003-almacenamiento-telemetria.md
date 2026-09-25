@@ -51,4 +51,4 @@ Características de las hypertables de telemetría:
 
 La ingesta sigue el pipeline cola (Redis/BullMQ) → workers → inserción batch.
 El smartphone se modela como `dispositivos.tipo_fuente = MOBILE_GPS`; el volumen
-nominal queda fijado por DA-004 (**30 s**, resuelta tras VT-TELE-001).
+nominal inicial queda fijado por DA-004 (**30 s**); VT-TELE-001 sigue pendiente.

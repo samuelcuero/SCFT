@@ -1,10 +1,36 @@
 # CHANGELOG — Documentación SCTF
 
+## [2.4.0] — Guía de despliegue y recuperación (2026-09-24)
+
+- Se incorpora `07-despliegue/` con topología administrada recomendada, comparativa
+  de proveedores, costos indicativos, promoción, migraciones y operación.
+- ADR-012 propone staging/producción separados, RPO ≤ 1 h / RTO ≤ 8 h,
+  autenticación real como puerta productiva y publicación móvil manual privada.
+- Se actualizan índices y se marca la vista de despliegue de arquitectura como
+  conceptual/histórica; no se han aprovisionado servicios ni cambiado CI.
+
+## [2.3.1] — Corrección del transporte Traccar SDK (2026-09-20)
+
+- El SDK 1.0.11 envía formularios HTTP POST a `/api/v1/telemetry/osmand`;
+  el backend ahora recibe ese método y conserva GET para clientes anteriores.
+- Contrato OpenAPI y guía de API corregidos: la credencial `id` del SDK viaja
+  en el formulario; la validación, deduplicación y confirmación durable son comunes.
+- La prueba de integración cubre la URL anunciada al móvil, POST de formulario,
+  reintentos, compatibilidad GET y rechazo de credenciales/tramas inválidas.
+
+## [2.3.0] — Integración real Traccar SDK/OsmAnd (2026-09-11)
+
+- Se añadió `apps/mobile` Android-first y el adaptador `GET /telemetry/osmand`.
+- La clave opaca se usa como `deviceId`; SCTF la hashea y nunca persiste/loguea el query.
+- Los endpoints JSON se conservan para simuladores, no como transporte del SDK.
+- Las afirmaciones de campo de 2.2.0 quedan corregidas: VT-TELE-001 está pendiente
+  hasta registrar evidencia de un emulador y un teléfono Android físico.
+
 ## [2.2.1] — Alineación con implementación (2026-08-31)
 
 - Nueva matriz que separa implementación, trabajo parcial y capacidades planificadas.
 - SQL versionado se declara autoridad del esquema; Prisma permanece como capa de acceso.
-- Clerk/RBAC, BullMQ, R2 y la app móvil siguen pendientes hasta contar con código y pruebas reproducibles.
+- Clerk/RBAC, BullMQ y R2 siguen pendientes; la app móvil ahora está parcialmente implementada.
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 Versiones del **conjunto documental** (no confundir con versiones de producto).

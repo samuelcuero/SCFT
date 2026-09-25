@@ -31,7 +31,7 @@ El sistema busca reemplazar la gestión fragmentada (hojas de cálculo, reportes
   * Tiempos muertos e incertidumbre sobre la disponibilidad real de la flota (*En ruta*, *Mantenimiento*, *Disponible*).
 * **Solución propuesta:** Una plataforma centralizada web/móvil conectada a dispositivos de rastreo que automatice la recolección de kilometraje, el monitoreo geográfico y el balance de ingresos/gastos por viaje.
 
-> **Fuente de telemetría (MVP — arquitectura aprobada):** SCTF obtiene la información de ubicación y telemetría del **GPS/GNSS del smartphone utilizado por el conductor** (ADR-011, aceptada tras la prueba de campo VT-TELE-001), con frecuencia nominal de **30 segundos** (DA-004 resuelta) y transmisión automática en segundo plano. El motor de rastreo es el **Traccar Client SDK** integrado en una **app móvil propietaria mínima (React Native + TypeScript)** que transmite directamente al backend del SCTF, sin Traccar Server ni hardware GPS dedicado. La arquitectura abstrae la fuente (`DispositivoTelemetria`) para soportar en el futuro GPS dedicado y otros dispositivos telemáticos.
+> **Fuente de telemetría (MVP — arquitectura aprobada):** SCTF obtiene la ubicación del **GPS/GNSS del smartphone utilizado por el conductor**, con frecuencia nominal de **30 segundos**. El motor es **Traccar Client SDK** dentro de una app mínima React Native que transmite directamente al adaptador OsmAnd de SCTF, sin Traccar Server ni hardware dedicado. La validación de campo Android sigue pendiente de evidencia.
 
 ### Principio Operativo
 
@@ -58,7 +58,7 @@ transmisión mientras el conductor realiza la operación física de conducir.
   * Cálculo automático del margen neto por viaje y costo operativo por km.
 * **Telemetría e IoT Básico:**
   * Recepción de posiciones desde el GPS/GNSS del smartphone del conductor (fuente MVP — ADR-011, aprobada).
-  * App móvil propietaria mínima (React Native + Traccar Client SDK): rastreo automático en segundo plano (validado con pantalla apagada — VT-TELE-001), frecuencia nominal 30 s, almacenamiento local y retransmisión ante pérdida de cobertura.
+  * App móvil propietaria mínima (React Native + Traccar Client SDK): rastreo automático en segundo plano, frecuencia nominal 30 s, almacenamiento local y retransmisión; pantalla apagada, consumo y restricciones por fabricante deben validarse en campo.
   * Mapa en tiempo real con la ubicación del vehículo (SLA de latencia < 5 s p95 — ADR-009) y actualización del kilometraje (suma de segmentos GPS filtrados — ADR-001).
 * **Módulo de Mantenimiento Preventivo:** Alertas configurables según el odómetro acumulado por la telemetría.
 

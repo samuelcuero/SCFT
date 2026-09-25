@@ -11,7 +11,7 @@ REGISTRO DE GASTOS → FINALIZAR VIAJE → CONSOLIDAR KILOMETRAJE →
 IMPUTAR COSTOS FIJOS → CALCULAR RENTABILIDAD → CIERRE FINANCIERO
 ```
 
-> **Fuente de telemetría (ADR-011 — arquitectura aprobada tras VT-TELE-001):**
+> **Fuente de telemetría (ADR-011; VT-TELE-001 pendiente):**
 > en el MVP la captura de posiciones la realiza el GPS/GNSS del smartphone del
 > conductor, mediante la app propietaria **React Native + Traccar Client SDK**,
 > de forma automática, en segundo plano y a frecuencia nominal de **30 segundos**
@@ -22,7 +22,7 @@ CONDUCTOR
     ↓ conduce
 SMARTPHONE (app SCTF Mobile + Traccar Client SDK)
     ↓ GPS/GNSS automático, cada 30 s
-TELEMETRÍA SCTF (POST /api/v1/telemetry/positions, X-Device-Key)
+ADAPTADOR OSMAND SCTF (GET /api/v1/telemetry/osmand, id opaco)
 ```
 
 ## Planificación de viaje

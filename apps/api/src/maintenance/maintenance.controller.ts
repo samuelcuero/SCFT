@@ -52,8 +52,7 @@ export class MaintenanceController {
   async register(@Body() body: unknown) {
     try {
       const dto = RegisterMaintenanceSchema.parse(body);
-      // TODO: obtener userId del token JWT
-      return this.maintenanceService.registerMaintenance(dto, 1n);
+      return this.maintenanceService.registerMaintenance(dto);
     } catch (error) {
       if (error instanceof ZodError) {
         throw new BadRequestException({ message: 'Validación fallida', errors: error.issues });
@@ -74,7 +73,6 @@ export class MaintenanceController {
   @ApiOperation({ summary: 'Attend an alert' })
   @ApiResponse({ status: 200, description: 'Alert attended' })
   async attendAlert(@Param('id', ParseBigIntIdPipe) id: bigint) {
-    // TODO: obtener userId del token JWT
-    return this.maintenanceService.attendAlert(id, 1n);
+    return this.maintenanceService.attendAlert(id);
   }
 }

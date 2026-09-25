@@ -16,6 +16,6 @@ graph TB
     AF -->|"gestiona flota, usuarios, configuración,<br>cierres y reaperturas"| SCTF
     OP -->|"viajes, mantenimiento,<br>fletes, gastos, rentabilidad"| SCTF
     MEC -->|"planes y mantenimientos"| SCTF
-    GPS -->|"posiciones cada 30 s, HTTPS<br>POST /api/v1/telemetry/positions<br>(X-Device-Key, RF-045)"| SCTF
+    GPS -->|"posiciones nominales cada 30 s, HTTPS<br>GET /api/v1/telemetry/osmand<br>(id opaco, RF-045)"| SCTF
     SCTF -->|"teselas mapa"| MAP
     SCTF -->|"notificaciones"| MAIL

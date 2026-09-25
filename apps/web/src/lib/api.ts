@@ -3,6 +3,12 @@ import 'server-only';
 export class ApiError extends Error {
   constructor(public readonly status: number, message: string, public readonly correlationId?: string) { super(message); }
 }
+
+export function toApiError(cause: unknown, fallback = 'No fue posible completar la solicitud'): ApiError {
+  if (cause instanceof ApiError) return cause;
+  if (cause instanceof Error) return new ApiError(500, cause.message);
+  return new ApiError(500, fallback);
+}
 export interface Vehicle { id: string; placa: string; marca: string; modelo: string; tipo: string; anio: number | null; odometroActualKm: number; estado: 'DISPONIBLE' | 'EN_RUTA' | 'EN_MANTENIMIENTO' | 'FUERA_SERVICIO' }
 export interface Driver { id: string; nombre: string; identificacion: string; licencia: string; vencimientoLicencia: string; activo: boolean }
 export interface Trip { id: string; vehiculoId: string; conductorId: string; origen: string; destino: string; estado: 'PROGRAMADO' | 'EN_CURSO' | 'FINALIZADO' | 'CANCELADO'; kmInicial: number | null; kmFinal?: number | null; fechaInicio: string | null; vehiculo?: Pick<Vehicle, 'id' | 'placa' | 'marca' | 'modelo'>; conductor?: Pick<Driver, 'id' | 'nombre' | 'identificacion'> }

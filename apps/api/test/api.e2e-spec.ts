@@ -13,6 +13,7 @@ describe('SCTF API integration', () => {
   let vehicleId: string;
   let driverId: string;
   let tripId: string;
+  let categoryId: string;
   const management = { Authorization: 'Bearer integration-management-key' };
 
   beforeAll(async () => {
@@ -25,7 +26,8 @@ describe('SCTF API integration', () => {
     await app.init();
     prisma = app.get(PrismaService);
     await prisma.client.usuario.create({ data: { email: 'integration@sctf.test', nombre: 'Integration', passwordHash: 'not-used' } });
-    await prisma.client.categoriaGasto.create({ data: { nombre: 'Combustible integration', tipo: 'VARIABLE' } });
+    const category = await prisma.client.categoriaGasto.create({ data: { nombre: 'Combustible integration', tipo: 'VARIABLE' } });
+    categoryId = category.id.toString();
   });
 
   afterAll(async () => { await app.close(); });
@@ -46,6 +48,7 @@ describe('SCTF API integration', () => {
     expect(typeof vehicleId).toBe('string');
     await request(app.getHttpServer()).get('/api/v1/vehicles').set(management).expect(200).expect(({ body }) => expect(body.some((item: { id: string }) => item.id === vehicleId)).toBe(true));
     await request(app.getHttpServer()).get(`/api/v1/vehicles/${vehicleId}`).set(management).expect(200).expect(({ body }) => expect(body.id).toBe(vehicleId));
+    await request(app.getHttpServer()).post('/api/v1/vehicles').set(management).send({ placa: 'TST-101', marca: 'SCTF', modelo: 'Integration', tipo: 'CAMION', anio: 2025 }).expect(409);
   });
 
   it('creates, lists, and gets a driver with string IDs', async () => {
@@ -69,6 +72,11 @@ describe('SCTF API integration', () => {
 
   it('authenticates telemetry by device key and preserves idempotency', async () => {
     const provisioned = await request(app.getHttpServer()).post('/api/v1/devices').set(management).send({ serie: 'INTEGRATION-DEVICE', vehiculoId: vehicleId }).expect(201);
+    const currentDevice = await request(app.getHttpServer()).get('/api/v1/devices/me').set('X-Device-Key', provisioned.body.deviceKey).expect(200).expect(({ body }) => {
+      expect(body.vehicle.id).toBe(vehicleId);
+      expect(body.telemetry).toMatchObject({ intervalSeconds: 30, accuracy: 'HIGH' });
+      expect(new URL(body.telemetry.ingestionUrl).pathname).toBe('/api/v1/telemetry/osmand');
+    });
     const position = { idMensaje: randomUUID(), tDispositivo: new Date().toISOString(), lat: 3.4516, lng: -76.532, precisionM: 8 };
     await request(app.getHttpServer()).post('/api/v1/telemetry/positions').send(position).expect(401);
     await request(app.getHttpServer()).post('/api/v1/telemetry/positions').set('X-Device-Key', provisioned.body.deviceKey).send(position).expect(202).expect(({ body }) => expect(body.status).toBe('VALIDO'));
@@ -77,6 +85,80 @@ describe('SCTF API integration', () => {
       expect(body.vehiculoId).toBe(vehicleId);
       expect(typeof body.dispositivoId).toBe('string');
     });
+    await request(app.getHttpServer()).post('/api/v1/devices').set(management).send({ serie: 'MISSING-VEHICLE', vehiculoId: '999999' }).expect(404);
+
+    const osmandTimestamp = Math.floor((Date.now() - 120_000) / 1000) * 1000;
+    const osmandQuery = { id: provisioned.body.deviceKey, timestamp: String(osmandTimestamp / 1000), lat: '3.452', lon: '-76.533', accuracy: '7', speed: '10', bearing: '90', batt: '80', charge: 'false' };
+    const uploadPath = new URL(currentDevice.body.telemetry.ingestionUrl).pathname;
+    const firstOsmAnd = await request(app.getHttpServer()).post(uploadPath).type('form').send(osmandQuery).expect(200);
+    expect(firstOsmAnd.body.status).toBe('VALIDO');
+    await request(app.getHttpServer()).post(uploadPath).type('form').send(osmandQuery).expect(200).expect(({ body }) => expect(body.status).toBe('DUPLICADO'));
+    await request(app.getHttpServer()).get('/api/v1/telemetry/osmand').query(osmandQuery).expect(200).expect(({ body }) => expect(body.status).toBe('DUPLICADO'));
+    expect(await prisma.client.mensajeTelemetria.count({ where: { idMensaje: firstOsmAnd.body.idMensaje } })).toBe(1);
+    expect(await prisma.client.posicion.count({ where: { tDispositivo: new Date(osmandTimestamp) } })).toBe(1);
+    const storedPosition = await prisma.client.posicion.findFirstOrThrow({ where: { tDispositivo: new Date(osmandTimestamp) } });
+    // The database stores speed to one decimal place.
+    expect(Number(storedPosition.velocidadKmh)).toBe(18.5);
+    const storedMessage = await prisma.client.mensajeTelemetria.findFirstOrThrow({ where: { idMensaje: firstOsmAnd.body.idMensaje } });
+    expect(JSON.stringify(storedMessage.payloadOriginal)).not.toContain(provisioned.body.deviceKey);
+    await request(app.getHttpServer()).get('/api/v1/devices/me').set('X-Device-Key', provisioned.body.deviceKey).expect(200).expect(({ body }) => {
+      expect(body.lastSeenAt).not.toBeNull();
+    });
+    await request(app.getHttpServer()).post(uploadPath).type('form').send({ ...osmandQuery, id: 'sctf_unknown_credential' }).expect(401);
+    await request(app.getHttpServer()).post(uploadPath).type('form').send({ ...osmandQuery, id: '' }).expect(400);
+    await request(app.getHttpServer()).post(uploadPath).type('form').send({ ...osmandQuery, lat: 'invalid' }).expect(400);
+    const beforeInvalid = await prisma.client.posicion.count({ where: { vehiculoId: BigInt(vehicleId) } });
+    await request(app.getHttpServer()).post(uploadPath).type('form').send({
+      ...osmandQuery,
+      timestamp: String(osmandTimestamp + 1),
+      valid: 'false',
+    }).expect(200).expect(({ body }) => expect(body.status).toBe('INVALIDO'));
+    expect(await prisma.client.posicion.count({ where: { vehiculoId: BigInt(vehicleId) } })).toBe(beforeInvalid);
+    await request(app.getHttpServer()).get(`/api/v1/telemetry/vehicles/${vehicleId}/latest`).set(management).expect(200).expect(({ body }) => {
+      expect(new Date(body.tDispositivo).getTime()).toBeGreaterThan(osmandTimestamp);
+    });
+  });
+
+  it('supports unassigned devices, credential rotation, and revocation', async () => {
+    const provisioned = await request(app.getHttpServer()).post('/api/v1/devices').set(management).send({ serie: 'UNASSIGNED-DEVICE' }).expect(201);
+    await request(app.getHttpServer()).get('/api/v1/devices/me').set('X-Device-Key', provisioned.body.deviceKey).expect(200).expect(({ body }) => expect(body.vehicle).toBeNull());
+    const upload = { id: provisioned.body.deviceKey, timestamp: Math.floor(Date.now() / 1000), lat: 3.45, lon: -76.53, accuracy: 8 };
+    await request(app.getHttpServer()).post('/api/v1/telemetry/osmand').type('form').send(upload).expect(200);
+    const positionCount = await prisma.client.posicion.count({ where: { dispositivoId: BigInt(provisioned.body.id) } });
+    expect(positionCount).toBe(0);
+
+    const rotated = await request(app.getHttpServer()).post(`/api/v1/devices/${provisioned.body.id}/rotate-key`).set(management).expect(200);
+    expect(rotated.body.deviceKey).not.toBe(provisioned.body.deviceKey);
+    await request(app.getHttpServer()).get('/api/v1/devices/me').set('X-Device-Key', provisioned.body.deviceKey).expect(401);
+    await request(app.getHttpServer()).post('/api/v1/telemetry/osmand').type('form').send(upload).expect(401);
+    await request(app.getHttpServer()).get('/api/v1/devices/me').set('X-Device-Key', rotated.body.deviceKey).expect(200);
+    await request(app.getHttpServer()).post(`/api/v1/devices/${provisioned.body.id}/revoke`).set(management).expect(200);
+    await request(app.getHttpServer()).get('/api/v1/devices/me').set('X-Device-Key', rotated.body.deviceKey).expect(401);
+    await request(app.getHttpServer()).post('/api/v1/telemetry/osmand').type('form').send({ ...upload, id: rotated.body.deviceKey }).expect(401);
+  });
+
+  it('uses the configured local actor and validates finance and maintenance references', async () => {
+    await request(app.getHttpServer()).post('/api/v1/finance/incomes').set(management).send({ viajeId: tripId, concepto: 'Flete', valor: 0.3 }).expect(201).expect(({ body }) => expect(body.creadoPor).toBeDefined());
+    await request(app.getHttpServer()).post('/api/v1/finance/expenses').set(management).send({ viajeId: tripId, categoriaId: categoryId, valor: 0.1, fechaGasto: '2026-01-01' }).expect(201);
+    await request(app.getHttpServer()).get(`/api/v1/finance/trips/${tripId}`).set(management).expect(200).expect(({ body }) => {
+      expect(body.totalIngresos).toBe(0.3);
+      expect(body.totalGastos).toBe(0.1);
+      expect(body.margenNeto).toBe(0.2);
+    });
+    await request(app.getHttpServer()).post('/api/v1/finance/expenses').set(management).send({ viajeId: tripId, categoriaId: '999999', valor: 1, fechaGasto: '2026-01-01' }).expect(404);
+
+    const plan = await request(app.getHttpServer()).post('/api/v1/maintenance/plans').set(management).send({ vehiculoId: vehicleId, nombreTarea: 'Cambio de aceite', intervaloKm: 5000 }).expect(201);
+    await request(app.getHttpServer()).post('/api/v1/maintenance/register').set(management).send({ planId: plan.body.id, vehiculoId: '999999', kmAlMomento: 200 }).expect(409);
+    await request(app.getHttpServer()).post('/api/v1/maintenance/register').set(management).send({ planId: plan.body.id, vehiculoId: vehicleId, kmAlMomento: 200 }).expect(201).expect(({ body }) => expect(typeof body.registradoPor).toBe('string'));
+  });
+
+  it('returns a clear failure when the configured local actor is unavailable', async () => {
+    await prisma.client.usuario.update({ where: { email: 'integration@sctf.test' }, data: { activo: false } });
+    try {
+      await request(app.getHttpServer()).post('/api/v1/finance/incomes').set(management).send({ viajeId: tripId, concepto: 'Debe fallar', valor: 1 }).expect(503);
+    } finally {
+      await prisma.client.usuario.update({ where: { email: 'integration@sctf.test' }, data: { activo: true } });
+    }
   });
 
   it('serializes finance category IDs and returns normalized errors', async () => {

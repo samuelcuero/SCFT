@@ -4,16 +4,16 @@
 
 **Sistema de Control y Telemetría de Flotas (SCTF)** — plataforma de gestión logística e IoT que unifica monitoreo GPS, control financiero por viaje y mantenimiento preventivo.
 
-> **Versión del conjunto documental:** 2.2 (ver [CHANGELOG.md](CHANGELOG.md))
+> **Versión del conjunto documental:** 2.4.0 (ver [CHANGELOG.md](CHANGELOG.md))
 > **Fuente única de verdad de términos:** [glossary.md](glossary.md) — obligatoria antes de escribir o modificar cualquier documento.
 
-> **Nota 2.2 — Fuente de telemetría (ADR-011 aprobada):** el MVP usa el GPS/GNSS
+> **Nota — Fuente de telemetría (ADR-011 aprobada):** el MVP usa el GPS/GNSS
 > del smartphone del conductor como fuente de telemetría, con transmisión
 > automática en segundo plano. La frecuencia nominal es **30 s** (DA-004 resuelta)
 > y el cliente de producción es la **SCTF Mobile Tracking App** (React Native +
-> Traccar Client SDK, DA-012 resuelta). La prueba de campo **VT-TELE-001**
-> (2026-08-28) registró estos resultados. **No se despliega Traccar Server** —
-> la app transmite directamente a `POST /api/v1/telemetry/positions`.
+> Traccar Client SDK, DA-012 resuelta). **VT-TELE-001 sigue pendiente de
+> evidencia física.** No se despliega Traccar Server: la app transmite al
+> adaptador `GET /api/v1/telemetry/osmand`.
 
 ---
 
@@ -25,7 +25,7 @@ La documentación sigue el ciclo de vida del producto. Léala en orden numérico
 00-product ──▶ 01-requerimientos ──▶ 02-analisis ──▶ 03-ui-ux
                                                         │
                                                         ▼
-08-pruebas ◀── 06-api ◀── 05-base-datos ◀── 04-arquitectura
+08-pruebas ◀── 07-despliegue ◀── 06-api ◀── 05-base-datos ◀── 04-arquitectura
 ```
 
 | Carpeta | Contenido | Entrada principal | Estado |
@@ -37,10 +37,9 @@ La documentación sigue el ciclo de vida del producto. Léala en orden numérico
 | `04-arquitectura/` | C4 (contexto→componentes), vistas especializadas, ADRs | `architecture-overview.md` | 🟢 |
 | `05-base-datos/` | Estrategia, diccionario, ERDs por contexto, **TimescaleDB hypertables** | `schema.md` | 🟡 en reestructuración |
 | `06-api/` | Contrato OpenAPI v1.1, guías de endpoints, eventos | `openapi.yaml` | 🟡 en reestructuración |
+| `07-despliegue/` | Topología recomendada, ambientes, secretos, releases, recuperación y evaluación de proveedores | `README.md` | 🔶 propuesta; no desplegada |
 | `08-pruebas/` | Estrategia, pirámide, mapeo CA↔TC, **evidencia VT-TELE-001** | `test-strategy.md` | 🟡 en reestructuración |
 | `assets/` | Diagramas e imágenes compartidas | — | 🟢 |
-
-*Nota: no existe carpeta `07-*`; el número se reservó intencionalmente.*
 
 ---
 
@@ -49,6 +48,7 @@ La documentación sigue el ciclo de vida del producto. Léala en orden numérico
 - **Producto / negocio:** `00-product/00-product-vision.md` → `00-product/scope-mvp.md` → riesgos críticos en `02-analisis/riesgos.md`.
 - **Desarrollo:** `04-arquitectura/architecture-overview.md` → ADRs en `04-arquitectura/05-decisiones/` → `05-base-datos/schema.md` → `06-api/openapi.yaml`.
 - **QA:** `08-pruebas/test-strategy.md` → mapeo CA↔TC.
+- **Despliegue/operación:** `07-despliegue/README.md` → `07-despliegue/comparativa-proveedores.md` → [ADR-012](04-arquitectura/05-decisiones/ADR-012-despliegue-administrado.md).
 - **Onboarding de términos:** `glossary.md` completo (15 min).
 
 ---
