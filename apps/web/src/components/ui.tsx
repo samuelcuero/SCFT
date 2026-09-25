@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 import { CheckCircle, XCircle, AlertCircle, Clock, Truck, Route, Wrench, AlertTriangle, Banknote } from 'lucide-react';
 
 const tones = {
@@ -87,8 +86,3 @@ export function ErrorPanel({
     </div>
   );
 }
-=======
-export function StatusPill({ children, tone = 'neutral' }: { children: React.ReactNode; tone?: 'good' | 'warn' | 'bad' | 'neutral' | 'info' }) { return <span className={`status-pill ${tone}`}>{children}</span>; }
-export function EmptyState({ children }: { children: React.ReactNode }) { return <div className="empty-state">{children}</div>; }
-export function ErrorPanel({ title = 'No se pudo cargar', message, correlationId }: { title?: string; message: string; correlationId?: string }) { return <div role="alert" className="notice panel border-l-4 border-l-rose-500 bg-rose-50 p-5 text-sm text-rose-950"><p className="font-bold">{title}</p><p className="mt-1">{message}</p>{correlationId ? <p className="mt-2 font-mono text-xs text-rose-700">ID: {correlationId}</p> : null}</div>; }
->>>>>>> 25ecd98364cc04e0a740d3fdfc84f8bc57ac4060

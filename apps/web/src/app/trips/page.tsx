@@ -1,9 +1,3 @@
-<<<<<<< HEAD
-import { ApiError, fetchDrivers, fetchTrips, fetchVehicles } from '@/lib/api';
-import { PageHeader } from '@/components/page-header';
-import { ApiErrorPanel } from '@/components/api-error-panel';
-import { TripList } from './trip-list';
-=======
 import { cancelTrip, createTrip, finishTrip, startTrip } from '../actions';
 import { fetchDrivers, fetchTrips, fetchVehicles, toApiError } from '@/lib/api';
 import { EmptyState, StatusPill } from '@/components/ui';
@@ -21,45 +15,9 @@ const tripFilters = [
   { label: 'Entregados', href: '/trips?estado=FINALIZADO' },
   { label: 'Cancelados', href: '/trips?estado=CANCELADO' },
 ];
->>>>>>> 25ecd98364cc04e0a740d3fdfc84f8bc57ac4060
 
 export default async function TripsPage({ searchParams }: { searchParams: Promise<{ estado?: string }> }) {
   const query = await searchParams;
-<<<<<<< HEAD
-  const [tripsResult, vehiclesResult, driversResult] = await Promise.allSettled([
-    fetchTrips(query.estado),
-    fetchVehicles(),
-    fetchDrivers(),
-  ]);
-  const trips = tripsResult.status === 'fulfilled' ? tripsResult.value : null;
-  const vehicles = vehiclesResult.status === 'fulfilled' ? vehiclesResult.value : null;
-  const drivers = driversResult.status === 'fulfilled' ? driversResult.value : null;
-
-  return (
-    <>
-      <PageHeader
-        eyebrow="Despacho"
-        title="Viajes"
-        description="Programe recursos y controle transiciones operativas explícitas."
-      />
-      {tripsResult.status === 'rejected' && (
-        <ApiErrorPanel error={tripsResult.reason as ApiError} />
-      )}
-      {vehiclesResult.status === 'rejected' && (
-        <ApiErrorPanel error={vehiclesResult.reason as ApiError} />
-      )}
-      {driversResult.status === 'rejected' && (
-        <ApiErrorPanel error={driversResult.reason as ApiError} />
-      )}
-      <TripList
-        trips={trips ?? []}
-        vehicles={vehicles ?? []}
-        drivers={drivers ?? []}
-      />
-    </>
-  );
-}
-=======
   const [tripsResult, vehiclesResult, driversResult] = await Promise.allSettled([fetchTrips(query.estado), fetchVehicles(), fetchDrivers()]);
   const trips = tripsResult.status === 'fulfilled' ? tripsResult.value : null;
   const vehicles = vehiclesResult.status === 'fulfilled' ? vehiclesResult.value : null;
@@ -111,4 +69,3 @@ export default async function TripsPage({ searchParams }: { searchParams: Promis
     </section>
   </>;
 }
->>>>>>> 25ecd98364cc04e0a740d3fdfc84f8bc57ac4060

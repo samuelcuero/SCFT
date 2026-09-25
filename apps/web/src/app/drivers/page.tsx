@@ -1,30 +1,3 @@
-<<<<<<< HEAD
-import { ApiError, fetchDrivers } from '@/lib/api';
-import { PageHeader } from '@/components/page-header';
-import { ApiErrorPanel } from '@/components/api-error-panel';
-import { DriverList } from './driver-list';
-
-export default async function DriversPage() {
-  let drivers = null;
-  let error: ApiError | null = null;
-  try {
-    drivers = await fetchDrivers();
-  } catch (cause) {
-    error = cause as ApiError;
-  }
-  return (
-    <>
-      <PageHeader
-        eyebrow="Personal habilitado"
-        title="Conductores"
-        description="Licencias, vigencias y disponibilidad del equipo de operación."
-      />
-      {error ? <ApiErrorPanel error={error} /> : null}
-      <DriverList drivers={drivers ?? []} />
-    </>
-  );
-}
-=======
 import { createDriver } from '../actions';
 import { ApiError, fetchDrivers, toApiError } from '@/lib/api';
 import { EmptyState } from '@/components/ui';
@@ -60,4 +33,3 @@ export default async function DriversPage({ searchParams }: { searchParams: Prom
     </section>
   </>;
 }
->>>>>>> 25ecd98364cc04e0a740d3fdfc84f8bc57ac4060

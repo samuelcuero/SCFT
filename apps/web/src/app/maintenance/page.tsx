@@ -1,9 +1,3 @@
-<<<<<<< HEAD
-import { ApiError, fetchAlerts, fetchMaintenancePlans, fetchVehicles } from '@/lib/api';
-import { PageHeader } from '@/components/page-header';
-import { ApiErrorPanel } from '@/components/api-error-panel';
-import { MaintenanceList } from './maintenance-list';
-=======
 import { attendAlert, createMaintenancePlan } from '../actions';
 import { fetchAlerts, fetchMaintenancePlans, fetchVehicles, toApiError } from '@/lib/api';
 import { EmptyState, StatusPill } from '@/components/ui';
@@ -13,9 +7,9 @@ import { ApiErrorPanel } from '@/components/api-error-panel';
 import { SubmitButton } from '@/components/submit-button';
 import { DataTable, Panel } from '@/components/design-system';
 import { AlertTriangle, CalendarClock, Plus, Wrench } from 'lucide-react';
->>>>>>> 25ecd98364cc04e0a740d3fdfc84f8bc57ac4060
 
-export default async function MaintenancePage() {
+export default async function MaintenancePage({ searchParams }: { searchParams: Promise<{ success?: string; error?: string }> }) {
+  const notice = await searchParams;
   const [plansResult, alertsResult, vehiclesResult] = await Promise.allSettled([
     fetchMaintenancePlans(),
     fetchAlerts(),
@@ -28,26 +22,6 @@ export default async function MaintenancePage() {
   const selectedPlan = plans?.[0];
   const selectedVehicle = selectedPlan ? vehicles?.find((vehicle) => vehicle.id === selectedPlan.vehiculoId) : null;
 
-<<<<<<< HEAD
-  return (
-    <>
-      <PageHeader
-        eyebrow="Taller preventivo"
-        title="Mantenimiento"
-        description="Planes por kilometraje o calendario y alertas operativas."
-      />
-      {plansResult.status === 'rejected' && <ApiErrorPanel error={plansResult.reason as ApiError} />}
-      {alertsResult.status === 'rejected' && <ApiErrorPanel error={alertsResult.reason as ApiError} />}
-      {vehiclesResult.status === 'rejected' && <ApiErrorPanel error={vehiclesResult.reason as ApiError} />}
-      <MaintenanceList
-        plans={plans ?? []}
-        alerts={alerts ?? []}
-        vehicles={vehicles ?? []}
-      />
-    </>
-  );
-}
-=======
   return <>
     <PageHeader eyebrow="Taller preventivo" title="Gestión de mantenimiento" description="Planes de servicio, alertas de kilometraje y seguimiento de unidades." actions={<a href="#nuevo-plan" className="primary-button"><Plus size={15} /> Nuevo plan</a>} />
     <Notice {...notice} />
@@ -93,4 +67,3 @@ export default async function MaintenancePage() {
     </form>
   </>;
 }
->>>>>>> 25ecd98364cc04e0a740d3fdfc84f8bc57ac4060

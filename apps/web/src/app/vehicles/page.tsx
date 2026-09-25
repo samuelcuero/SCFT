@@ -1,40 +1,14 @@
 import Link from 'next/link';
-<<<<<<< HEAD
-import { ApiError, fetchVehicles } from '@/lib/api';
-=======
 import { createVehicle } from '../actions';
 import { ApiError, fetchVehicles, toApiError } from '@/lib/api';
->>>>>>> 25ecd98364cc04e0a740d3fdfc84f8bc57ac4060
 import { EmptyState, StatusPill } from '@/components/ui';
 import { PageHeader } from '@/components/page-header';
 import { ApiErrorPanel } from '@/components/api-error-panel';
-<<<<<<< HEAD
-import { VehicleList } from './vehicle-list';
-
-export default async function VehiclesPage() {
-  let vehicles = null;
-  let error: ApiError | null = null;
-  try {
-    vehicles = await fetchVehicles();
-  } catch (cause) {
-    error = cause as ApiError;
-  }
-  return (
-    <>
-      <PageHeader
-        eyebrow="Directorio operativo"
-        title="Flota"
-        description="Vehículos disponibles, estado operativo y acceso a telemetría."
-      />
-      {error ? <ApiErrorPanel error={error} /> : null}
-      <VehicleList vehicles={vehicles ?? []} />
-    </>
-  );
-}
-=======
+import { Notice } from '@/components/notice';
 import { SubmitButton } from '@/components/submit-button';
 import { DataTable } from '@/components/design-system';
 import { ArrowUpRight, FileCheck2, Gauge, Plus, Truck } from 'lucide-react';
+import { DeviceProvisionForm } from '@/components/device-provision-form';
 
 function VehicleArtwork({ state }: { state: string }) {
   return <div className={`vehicle-artwork ${state === 'EN_RUTA' ? 'on-road' : ''}`} aria-hidden="true">
@@ -89,4 +63,3 @@ export default async function VehiclesPage({ searchParams }: { searchParams: Pro
     </section>
   </>;
 }
->>>>>>> 25ecd98364cc04e0a740d3fdfc84f8bc57ac4060

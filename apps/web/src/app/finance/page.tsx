@@ -1,9 +1,3 @@
-<<<<<<< HEAD
-import { ApiError, fetchExpenseCategories, fetchFinancialSummary, fetchTrips } from '@/lib/api';
-import { PageHeader } from '@/components/page-header';
-import { ApiErrorPanel } from '@/components/api-error-panel';
-import { FinanceContent } from './finance-content';
-=======
 import { closeTripFinancially, createExpense, createIncome, reopenTripFinancially } from '../actions';
 import { ApiError, fetchExpenseCategories, fetchFinancialSummary, fetchTrips, toApiError } from '@/lib/api';
 import { Notice } from '@/components/notice';
@@ -16,7 +10,6 @@ import { Banknote, CircleDollarSign, Fuel, TrendingUp, Wrench } from 'lucide-rea
 const trendBars = [68, 82, 61, 90, 77, 95];
 const trendMonths = ['Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep'];
 const currency = (value: number) => `$ ${Number(value).toLocaleString('es-CO', { maximumFractionDigits: 0 })}`;
->>>>>>> 25ecd98364cc04e0a740d3fdfc84f8bc57ac4060
 
 export default async function FinancePage({ searchParams }: { searchParams: Promise<{ tripId?: string }> }) {
   const query = await searchParams;
@@ -30,34 +23,6 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
   let summary = null;
   let summaryError: ApiError | null = null;
   if (query.tripId) {
-<<<<<<< HEAD
-    try {
-      summary = await fetchFinancialSummary(query.tripId);
-    } catch (cause) {
-      summaryError = cause as ApiError;
-    }
-  }
-
-  return (
-    <>
-      <PageHeader
-        eyebrow="Control económico"
-        title="Finanzas"
-        description="Registro básico de ingresos y gastos por viaje. El motor de imputación permanece pendiente."
-      />
-      {categoriesResult.status === 'rejected' && <ApiErrorPanel error={categoriesResult.reason as ApiError} />}
-      {tripsResult.status === 'rejected' && <ApiErrorPanel error={tripsResult.reason as ApiError} />}
-      {summaryError && <ApiErrorPanel error={summaryError} />}
-      <FinanceContent
-        tripId={query.tripId}
-        trips={trips ?? []}
-        categories={categories ?? []}
-        summary={summary}
-      />
-    </>
-  );
-}
-=======
     try { summary = await fetchFinancialSummary(query.tripId); } catch (cause) { summaryError = toApiError(cause); }
   }
   const selectedTrip = trips?.find((trip) => trip.id === query.tripId);
@@ -75,7 +40,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
       <button className="primary-button self-end" disabled={trips === null}>Consultar</button>
     </form>
     <section className="kpi-grid mb-5">
-      <KpiCard label="Ingresos del viaje" value={summary ? currency(summary.totalIngresos) : '—'} icon={Banknote} note={selectedTrip ? `${selectedTrip.origen} → ${selectedTrip.destino}` : 'Seleccione un viaje'} />
+      <KpiCard label="Ingresos del viaje" value={summary ? currency(summary.totalIngresos) : '—'} icon={Banknote} note={selectedTrip ? `${selectedTrip.origen} → {selectedTrip.destino}` : 'Seleccione un viaje'} />
       <KpiCard label="Gastos variables" value={summary ? currency(summary.totalGastos) : '—'} icon={Fuel} note={summary ? 'Gasto registrado' : 'Sin resumen financiero'} tone="warn" />
       <KpiCard label="Margen neto" value={summary ? currency(summary.margenNeto) : '—'} icon={CircleDollarSign} note={summary ? 'Cálculo de API' : 'Seleccione un viaje'} />
       <KpiCard label="Margen porcentual" value={summary ? `${Number(summary.margenPct).toFixed(1)}%` : '—'} icon={TrendingUp} note={summary ? 'Sobre ingresos' : 'Sin datos disponibles'} />
@@ -106,4 +71,3 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
     </section>
   </>;
 }
->>>>>>> 25ecd98364cc04e0a740d3fdfc84f8bc57ac4060
