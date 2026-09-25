@@ -28,11 +28,11 @@ Dentro del MVP:
   estado de rastreo, permisos GPS, batería y configuración mínima. El conductor
   no interactúa con la app durante el trayecto.
 - Adquisición de posiciones vía GPS/GNSS del smartphone, con transmisión
-  automática en segundo plano (pantalla apagada, validada en VT-TELE-001) a
-  frecuencia nominal de **30 segundos**.
+  automática en segundo plano a frecuencia nominal de **30 segundos**. La
+  prueba con pantalla apagada continúa pendiente de evidencia física.
 - Almacenamiento local en el dispositivo ante pérdida de cobertura y
   **retransmisión idempotente** al reconectar (clave `deviceId + timestamp`).
-- Ingesta directa al backend SCTF (`POST /api/v1/telemetry/positions`, ADR-005),
+- Ingesta directa al adaptador OsmAnd (`GET /api/v1/telemetry/osmand`, ADR-005),
   sin Traccar Server ni intermediarios; validación y filtrado en el backend.
 - Registro de timestamps de adquisición (`t_dispositivo`) y de recepción (`t_recepcion`).
 - Almacenamiento histórico de posiciones (PostgreSQL + TimescaleDB — ADR-003).

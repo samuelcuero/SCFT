@@ -1,5 +1,5 @@
 import { Controller, Post, Get, Param, Body, Query, BadRequestException, Headers, HttpCode, HttpStatus } from '@nestjs/common';
-import { ApiBearerAuth, ApiSecurity, ApiTags, ApiOperation, ApiResponse, ApiQuery } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiSecurity, ApiTags, ApiOperation, ApiResponse, ApiQuery, ApiBody, ApiConsumes } from '@nestjs/swagger';
 import { TelemetryService } from './telemetry.service';
 import { TelemetryPositionSchema, TelemetryBatchSchema } from './dto/telemetry.dto';
 import { ZodError } from 'zod';
@@ -10,6 +10,58 @@ import { Public } from '../auth/public.decorator';
 @Controller('telemetry')
 export class TelemetryController {
   constructor(private readonly telemetryService: TelemetryService) {}
+
+  @Post('osmand')
+  @Public()
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Traccar Client SDK OsmAnd form upload' })
+  @ApiConsumes('application/x-www-form-urlencoded')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['id', 'timestamp', 'lat', 'lon', 'accuracy'],
+      properties: {
+        id: { type: 'string', description: 'Opaque device credential (SDK deviceId)' },
+        timestamp: { type: 'string', description: 'Epoch seconds, epoch milliseconds, or ISO 8601' },
+        lat: { type: 'number', minimum: -90, maximum: 90 },
+        lon: { type: 'number', minimum: -180, maximum: 180 },
+        accuracy: { type: 'number', minimum: 0, maximum: 10000, description: 'Horizontal accuracy in metres' },
+        valid: { type: 'string', enum: ['true', 'false', '1', '0'] },
+        speed: { type: 'number', minimum: 0, maximum: 270, description: 'Speed in knots' },
+        bearing: { type: 'number', minimum: 0, maximum: 360 },
+        altitude: { type: 'number', minimum: -500, maximum: 10000 },
+        batt: { type: 'number', minimum: 0, maximum: 100 },
+      },
+    },
+  })
+  @ApiResponse({ status: 200, description: 'Position durably received, duplicate acknowledged, or quality-rejected' })
+  @ApiResponse({ status: 400, description: 'Malformed OsmAnd position' })
+  @ApiResponse({ status: 401, description: 'Unknown or revoked tracker credential' })
+  ingestOsmAndForm(@Body() body: Record<string, unknown>) {
+    // SDK 1.0.11 uses submitForm: POST with URL-encoded fields in the body.
+    return this.telemetryService.ingestOsmAnd(body);
+  }
+
+  @Get('osmand')
+  @Public()
+  @ApiSecurity('trackerCredential')
+  @ApiOperation({ summary: 'OsmAnd query ingress for legacy clients' })
+  @ApiQuery({ name: 'id', required: true, description: 'Opaque device credential' })
+  @ApiQuery({ name: 'timestamp', required: true, description: 'Epoch seconds, epoch milliseconds, or ISO 8601' })
+  @ApiQuery({ name: 'lat', required: true, type: Number })
+  @ApiQuery({ name: 'lon', required: true, type: Number })
+  @ApiQuery({ name: 'accuracy', required: true, type: Number, description: 'Horizontal accuracy in metres' })
+  @ApiQuery({ name: 'valid', required: false, schema: { oneOf: [{ type: 'boolean' }, { type: 'integer', enum: [0, 1] }] } })
+  @ApiQuery({ name: 'speed', required: false, type: Number, description: 'Speed in knots' })
+  @ApiQuery({ name: 'bearing', required: false, type: Number, description: 'Heading in degrees' })
+  @ApiQuery({ name: 'altitude', required: false, type: Number, description: 'Altitude in metres' })
+  @ApiQuery({ name: 'batt', required: false, type: Number, description: 'Battery percentage' })
+  @ApiResponse({ status: 200, description: 'Position durably received, duplicate acknowledged, or quality-rejected' })
+  @ApiResponse({ status: 400, description: 'Malformed OsmAnd position' })
+  @ApiResponse({ status: 401, description: 'Unknown or revoked tracker credential' })
+  ingestOsmAnd(@Query() query: Record<string, unknown>) {
+    return this.telemetryService.ingestOsmAnd(query);
+  }
 
   @Post('positions')
   @Public()

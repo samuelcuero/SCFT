@@ -10,8 +10,8 @@
 
 ## KPIs de telemetría móvil (ADR-011)
 
-> Nivel de certeza: **validado en prueba de campo VT-TELE-001** (2026-08). La
-> frecuencia nominal quedó fijada en **30 segundos** (DA-004 resuelta). Las metas
+> Nivel de certeza: **pendiente de prueba de campo VT-TELE-001**. La
+> frecuencia nominal inicial es **30 segundos** (DA-004). Las metas
 > se verificarán en pruebas de rendimiento (PERF-02/03/04). Las fórmulas son
 > normativas.
 

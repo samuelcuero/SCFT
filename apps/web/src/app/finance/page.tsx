@@ -1,9 +1,15 @@
 import { closeTripFinancially, createExpense, createIncome, reopenTripFinancially } from '../actions';
-import { ApiError, fetchExpenseCategories, fetchFinancialSummary, fetchTrips } from '@/lib/api';
+import { ApiError, fetchExpenseCategories, fetchFinancialSummary, fetchTrips, toApiError } from '@/lib/api';
 import { Notice } from '@/components/notice';
 import { PageHeader } from '@/components/page-header';
 import { ApiErrorPanel } from '@/components/api-error-panel';
 import { SubmitButton } from '@/components/submit-button';
+import { DataTable, KpiCard, Panel } from '@/components/design-system';
+import { Banknote, CircleDollarSign, Fuel, TrendingUp, Wrench } from 'lucide-react';
+
+const trendBars = [68, 82, 61, 90, 77, 95];
+const trendMonths = ['Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep'];
+const currency = (value: number) => `$ ${Number(value).toLocaleString('es-CO', { maximumFractionDigits: 0 })}`;
 
 export default async function FinancePage({ searchParams }: { searchParams: Promise<{ success?: string; error?: string; tripId?: string }> }) {
   const query = await searchParams;
@@ -13,25 +19,51 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
   let summary = null;
   let summaryError: ApiError | null = null;
   if (query.tripId) {
-    try { summary = await fetchFinancialSummary(query.tripId); }
-    catch (cause) { summaryError = cause as ApiError; }
+    try { summary = await fetchFinancialSummary(query.tripId); } catch (cause) { summaryError = toApiError(cause); }
   }
+  const selectedTrip = trips?.find((trip) => trip.id === query.tripId);
   const mutationReady = Boolean(query.tripId) && categories !== null && trips !== null;
+  const expensePct = summary && summary.totalIngresos > 0 ? Math.min(100, Math.max(0, (summary.totalGastos / summary.totalIngresos) * 100)) : 0;
 
   return <>
-    <PageHeader eyebrow="Control económico" title="Finanzas" description="Registro básico de ingresos y gastos por viaje. El motor de imputación permanece pendiente." />
+    <PageHeader eyebrow="Control económico" title="Finanzas y rentabilidad" description="Consulte ingresos, gastos y margen por viaje. La imputación de costos avanzados sigue en preparación." />
     <Notice {...query} />
-    {categoriesResult.status === 'rejected' ? <ApiErrorPanel error={categoriesResult.reason as ApiError} /> : null}
-    {tripsResult.status === 'rejected' ? <ApiErrorPanel error={tripsResult.reason as ApiError} /> : null}
+    {categoriesResult.status === 'rejected' ? <ApiErrorPanel error={toApiError(categoriesResult.reason)} /> : null}
+    {tripsResult.status === 'rejected' ? <ApiErrorPanel error={toApiError(tripsResult.reason)} /> : null}
     {summaryError ? <ApiErrorPanel error={summaryError} /> : null}
-    <form className="mb-6 flex max-w-md gap-2"><select name="tripId" defaultValue={query.tripId} disabled={trips === null} className="flex-1 rounded border bg-white px-3 py-2 text-sm disabled:bg-slate-100"><option value="">Seleccione un viaje</option>{trips?.map((trip) => <option key={trip.id} value={trip.id}>{trip.origen} → {trip.destino}</option>)}</select><button disabled={trips === null} className="rounded bg-slate-950 px-4 py-2 text-sm font-bold text-white disabled:opacity-40">Consultar</button></form>
-    {summary ? <>
-      <section className="mb-6 grid gap-px overflow-hidden rounded-lg border bg-slate-300 md:grid-cols-4">{[['Ingresos',summary.totalIngresos],['Gastos',summary.totalGastos],['Margen',summary.margenNeto],['Margen %',summary.margenPct]].map(([label,value]) => <article key={label as string} className="bg-white p-5"><p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">{label}</p><p className="mt-3 font-display text-2xl font-semibold tabular-nums">{Number(value).toLocaleString('es-CO')}</p></article>)}</section>
-      <section className="mb-6 grid gap-4 rounded-lg border border-amber-200 bg-amber-50 p-5 md:grid-cols-2"><div><h2 className="font-semibold text-amber-950">Cierre financiero — MVP parcial</h2><p className="mt-1 text-xs text-amber-900">La asignación de costos fijos y aprobación por RBAC aún están planificadas.</p></div><div className="grid gap-3"><form action={closeTripFinancially.bind(null, query.tripId!)} className="flex gap-2"><input name="observaciones" placeholder="Observaciones opcionales" className="min-w-0 flex-1 rounded border px-3 py-2 text-sm" /><SubmitButton pendingText="Cerrando…" className="rounded bg-amber-900 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">Cerrar</SubmitButton></form><form action={reopenTripFinancially.bind(null, query.tripId!)} className="flex gap-2"><input required name="motivo" placeholder="Motivo de reapertura" className="min-w-0 flex-1 rounded border px-3 py-2 text-sm" /><SubmitButton pendingText="Reabriendo…" className="rounded border border-amber-900 px-3 py-2 text-xs font-bold text-amber-950 disabled:opacity-50">Reabrir</SubmitButton></form></div></section>
-    </> : null}
-    <section className="grid gap-6 md:grid-cols-2">
-      <form action={createIncome} className="rounded-lg border bg-white p-6"><h2 className="font-display text-xl font-semibold">Registrar ingreso</h2><input type="hidden" name="viajeId" value={query.tripId ?? ''} /><div className="mt-4 grid gap-3"><input required name="concepto" placeholder="Concepto" className="rounded border px-3 py-2" /><input required name="valor" type="number" min="0" step="0.01" placeholder="Valor" className="rounded border px-3 py-2" /></div><SubmitButton disabled={!mutationReady} pendingText="Guardando…" className="mt-4 rounded bg-emerald-700 px-4 py-2 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-40">Guardar ingreso</SubmitButton></form>
-      <form action={createExpense} className="rounded-lg border bg-white p-6"><h2 className="font-display text-xl font-semibold">Registrar gasto</h2><input type="hidden" name="viajeId" value={query.tripId ?? ''} /><div className="mt-4 grid gap-3"><select required disabled={categories === null} name="categoriaId" className="rounded border px-3 py-2 disabled:bg-slate-100"><option value="">Categoría</option>{categories?.map((category) => <option key={category.id} value={category.id}>{category.nombre}</option>)}</select><input required name="valor" type="number" min="0" step="0.01" placeholder="Valor" className="rounded border px-3 py-2" /><input required name="fechaGasto" type="date" className="rounded border px-3 py-2" /><input name="descripcion" placeholder="Descripción" className="rounded border px-3 py-2" /></div><SubmitButton disabled={!mutationReady} pendingText="Guardando…" className="mt-4 rounded bg-cyan-700 px-4 py-2 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-40">Guardar gasto</SubmitButton></form>
+    <form className="finance-toolbar panel" aria-label="Consultar finanzas">
+      <label className="form-field flex-1">Viaje<select name="tripId" defaultValue={query.tripId} disabled={trips === null}><option value="">Seleccione un viaje</option>{trips?.map((trip) => <option key={trip.id} value={trip.id}>{trip.origen} → {trip.destino}</option>)}</select></label>
+      <button className="primary-button self-end" disabled={trips === null}>Consultar</button>
+    </form>
+    <section className="kpi-grid mb-5">
+      <KpiCard label="Ingresos del viaje" value={summary ? currency(summary.totalIngresos) : '—'} icon={Banknote} note={selectedTrip ? `${selectedTrip.origen} → ${selectedTrip.destino}` : 'Seleccione un viaje'} />
+      <KpiCard label="Gastos variables" value={summary ? currency(summary.totalGastos) : '—'} icon={Fuel} note={summary ? 'Gasto registrado' : 'Sin resumen financiero'} tone="warn" />
+      <KpiCard label="Margen neto" value={summary ? currency(summary.margenNeto) : '—'} icon={CircleDollarSign} note={summary ? 'Cálculo de API' : 'Seleccione un viaje'} />
+      <KpiCard label="Margen porcentual" value={summary ? `${Number(summary.margenPct).toFixed(1)}%` : '—'} icon={TrendingUp} note={summary ? 'Sobre ingresos' : 'Sin datos disponibles'} />
+    </section>
+    <section className="finance-grid">
+      <Panel title="Rentabilidad por viaje" icon={TrendingUp} action={<span className="text-[10px] text-slate-500">Datos del viaje consultado</span>}>
+        {summary && selectedTrip ? <DataTable>
+          <thead><tr><th>ID viaje</th><th>Ruta</th><th>Ingresos</th><th>Gastos</th><th>Margen</th><th>Margen %</th></tr></thead>
+          <tbody><tr><td className="cell-primary">VJ-{selectedTrip.id}</td><td className="cell-primary">{selectedTrip.origen} → {selectedTrip.destino}</td><td>{currency(summary.totalIngresos)}</td><td>{currency(summary.totalGastos)}</td><td className="cell-primary">{currency(summary.margenNeto)}</td><td><span className={`status-pill ${summary.margenPct >= 0 ? 'good' : 'bad'}`}>{Number(summary.margenPct).toFixed(1)}%</span></td></tr></tbody>
+        </DataTable> : <div className="p-4 text-xs text-slate-500">Elija un viaje para cargar su resumen de ingresos, gastos y margen.</div>}
+        {summary ? <div className="financial-close">
+          <div><strong>Cierre financiero · MVP parcial</strong><small>La asignación de costos fijos y aprobación por roles están pendientes.</small></div>
+          <div className="flex flex-wrap gap-2"><form action={closeTripFinancially.bind(null, query.tripId!)} className="flex gap-2"><input name="observaciones" placeholder="Observaciones opcionales" className="table-input wide" /><SubmitButton pendingText="Cerrando…" className="secondary-button">Cerrar</SubmitButton></form><form action={reopenTripFinancially.bind(null, query.tripId!)} className="flex gap-2"><input required name="motivo" placeholder="Motivo de reapertura" className="table-input wide" /><SubmitButton pendingText="Reabriendo…" className="secondary-button">Reabrir</SubmitButton></form></div>
+        </div> : null}
+      </Panel>
+      <Panel title="Composición de costos" icon={CircleDollarSign}>
+        {summary ? <div className="cost-breakdown"><div className="cost-donut" style={{ background: `conic-gradient(var(--blue) 0 ${expensePct}%, #10b981 ${expensePct}% 100%)` }}><span><small>MARGEN</small><strong>{currency(summary.margenNeto)}</strong></span></div><div className="cost-legend"><p><i className="blue" /> Gastos registrados <strong>{currency(summary.totalGastos)}</strong></p><p><i className="green" /> Margen neto <strong>{currency(summary.margenNeto)}</strong></p><p className="cost-caption">Composición calculada con gastos e ingresos de la API.</p></div></div> : <div className="chart-placeholder">Seleccione un viaje para mostrar la composición de sus costos.</div>}
+      </Panel>
+      <Panel title="Evolución mensual" icon={TrendingUp} action={<span className="sample-caption">Composición visual de referencia</span>}>
+        <div className="monthly-chart" role="img" aria-label="Gráfico ilustrativo de tendencia mensual">
+          <div className="chart-axis"><span>$ 100M</span><span>$ 50M</span><span>$ 0</span></div><div className="chart-bars">{trendBars.map((height, index) => <div className="chart-bar-item" key={trendMonths[index]}><i style={{ height: `${height}%` }} /><span>{trendMonths[index]}</span></div>)}</div>
+        </div><p className="chart-footnote">El API actual no entrega una serie mensual agregada; el gráfico es decorativo.</p>
+      </Panel>
+    </section>
+    <section className="mt-5 grid gap-5 md:grid-cols-2">
+      <form action={createIncome} className="panel p-5"><h2 className="panel-title">Registrar ingreso</h2><p className="mb-4 mt-1 text-[11px] text-slate-500">Añada un ingreso al viaje seleccionado.</p><input type="hidden" name="viajeId" value={query.tripId ?? ''} /><div className="grid gap-3 sm:grid-cols-2"><label className="form-field">Concepto<input required name="concepto" placeholder="Flete, subsidio…" /></label><label className="form-field">Valor<input required name="valor" type="number" min="0" step="0.01" placeholder="0" /></label></div><SubmitButton disabled={!mutationReady} pendingText="Guardando…" className="primary-button mt-4 disabled:opacity-50">Guardar ingreso</SubmitButton></form>
+      <form action={createExpense} className="panel p-5"><h2 className="panel-title">Registrar gasto</h2><p className="mb-4 mt-1 text-[11px] text-slate-500">Categorice un gasto asociado al viaje.</p><input type="hidden" name="viajeId" value={query.tripId ?? ''} /><div className="grid gap-3 sm:grid-cols-2"><label className="form-field">Categoría<select required disabled={categories === null} name="categoriaId"><option value="">Seleccione categoría</option>{categories?.map((category) => <option key={category.id} value={category.id}>{category.nombre}</option>)}</select></label><label className="form-field">Valor<input required name="valor" type="number" min="0" step="0.01" placeholder="0" /></label><label className="form-field">Fecha<input required name="fechaGasto" type="date" /></label><label className="form-field">Descripción<input name="descripcion" placeholder="Detalle opcional" /></label></div><SubmitButton disabled={!mutationReady} pendingText="Guardando…" className="primary-button mt-4 disabled:opacity-50"><Wrench size={14} /> Guardar gasto</SubmitButton></form>
     </section>
   </>;
 }

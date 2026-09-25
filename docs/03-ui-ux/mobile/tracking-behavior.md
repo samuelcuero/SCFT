@@ -1,82 +1,58 @@
-# Comportamiento de Rastreo — SCTF Mobile Tracking App
+# Comportamiento de rastreo móvil
 
-> Comportamiento en ejecución: segundo plano, frecuencia nominal, buffering,
-> retransmisión idempotente y manejo de fallos. Validado en campo (VT-TELE-001).
-
----
-
-## 1. Ciclo de adquisición y transmisión
+## Flujo real
 
 ```text
-[App en segundo plano — Foreground Service (Android) / background location (iOS)]
-    ↓ cada 30 s (DA-004)
-GPS/GNSS → posición (lat, lng, precision_m, velocidad, rumbo, altitud, motion, batería)
-    ↓
-Traccar Client SDK: persistencia local inmediata (SQLite)
-    ↓ conectividad disponible
-Lote → POST /api/v1/telemetry/positions (HTTPS, X-Device-Key — RF-103)
-    ↓
-202 aceptado → el servidor encola (Redis/BullMQ), valida (Zod — RF-104),
-               deduplica (RN-066) y filtra (RF-105)
+GPS/GNSS del teléfono
+  → Traccar Client SDK 1.0.11
+  → buffer SQLite del SDK cuando es necesario
+  → GET /api/v1/telemetry/osmand?id=…&timestamp=…&lat=…&lon=…
+  → adaptador OsmAnd de SCTF
+  → modelo canónico e ingesta transaccional
+  → mensaje crudo + posición válida + actividad del dispositivo
 ```
 
-Reglas:
+No existe Traccar Server. `POST /telemetry/positions` con JSON y `X-Device-Key`
+se conserva para simuladores y otras integraciones; no es el protocolo emitido
+por el SDK.
 
-1. La posición se **persiste localmente antes** de intentar enviarla: ninguna
-   posición se pierde por fallo de red o de la app (RNF-064, RNF-009).
-2. `idMensaje` se genera **determinísticamente** como función de
-   `deviceId + timestamp` (RF-102/RN-066): retransmisiones producen el mismo
-   identificador → idempotencia garantizada por el índice único del servidor.
-3. Timestamps siempre en **UTC** (`tDispositivo`); nunca hora local (RNF-067).
+## Normalización del adaptador
 
-## 2. Operación en segundo plano (RNF-063 — validada en VT-TELE-001)
+- `id` es la credencial opaca: se hashea para resolver el dispositivo y nunca se
+  persiste en `payload_original`.
+- `timestamp` acepta epoch en segundos, epoch en milisegundos o ISO 8601 y se
+  normaliza a UTC.
+- `lon`, `bearing` y `batt` pasan a `lng`, `rumbo` y `nivelBateria`.
+- `speed` llega en nudos y se convierte a km/h multiplicando por 1.852.
+- `valid=false`, coordenadas, precisión o velocidad no creíbles producen una
+  trama recibida pero rechazada por calidad.
+- `idMensaje` es SHA-256 de ID interno de dispositivo + instante de adquisición.
 
-| Plataforma | Mecanismo |
-|---|---|
-| Android | Foreground Service con notificación persistente "Rastreo SCTF activo"; exclusión de optimización de batería solicitada al usuario |
-| iOS | Background location updates con capability correspondiente; el SDK gestiona las ventanas de ejecución |
+Aceptada, duplicada y rechazada por calidad responden `200`: el SDK puede retirar
+la posición de su cola porque SCTF ya tomó una decisión durable. Parámetros mal
+formados responden `400`; credenciales desconocidas, rotadas o revocadas, `401`.
 
-Comportamiento validado en campo: pantalla apagada durante la operación completa,
-recepción continua cada 30 s (CA-031, mitiga R-015).
+## Orden temporal e idempotencia
 
-## 3. Pérdida de conectividad (R-016 / RNF-064)
+Una retransmisión con el mismo dispositivo e instante genera el mismo
+`idMensaje`, por lo que no repite mensajes, posiciones ni efectos. Una posición
+histórica recuperada del buffer se conserva en el histórico, pero la consulta de
+posición actual sigue ordenando por tiempo de adquisición y no retrocede. Rutas y
+distancias también se ordenan por ese instante.
 
-```text
-Sin red → las posiciones se acumulan en el buffer local (SQLite)
-Red restablecida → retransmisión de TODO el buffer en orden temporal de adquisición
-                 → lotes ≤ 500 posiciones (LoteTelemetria)
-                 → el servidor procesa en orden t_dispositivo y deduplica por idMensaje
-```
+## Operación Android
 
-- El kilometraje y la ruta **no se corrompen**: el worker ordena por
-  `timestamp` de adquisición antes de calcular (CA-036).
-- Indicador visible en la app: nº de posiciones pendientes en buffer.
+Al iniciar, la app carga la credencial de Keystore, consulta `/devices/me`, llama
+`init`/`setConfig` y solo ejecuta `start` si el dispositivo está activo y asociado.
+El servicio en primer plano usa “Rastreo SCTF activo”. El SDK controla detección
+de parada, buffering, conectividad y reintentos.
 
-## 4. Manejo de fallos
+Las respuestas 4xx/5xx que no sean confirmaciones 2xx permanecen bajo la política
+de reintento del SDK. La rotación exige re-enrolamiento en este MVP.
 
-| Fallo | Comportamiento de la app |
-|---|---|
-| GPS sin señal | No se genera posición; se muestra "sin señal GPS"; el servidor detecta el hueco (RF-101, KPI-08) |
-| Credencial revocada (401) | Detiene transmisión; pantalla de bloqueo; contactar Administrador (CA-037) |
-| 429 (tasa) | Reintento con backoff exponencial; el buffer no se descarta |
-| 4xx/5xx persistente | Reintento con backoff; las posiciones permanecen en buffer local |
-| SO suspende la app | El SDK/foreground service minimiza el riesgo (R-015, validado); si ocurre, detección de silencio en servidor (RF-101) |
-| App cerrada por el conductor (R-018) | Detección de silencio en servidor + alerta SIN_COMUNICACION |
-| Dispositivo sin batería (R-013) | Al reiniciar, retransmite lo bufferado si el SO preservó SQLite; hueco registrado en servidor |
+## Evidencia pendiente
 
-## 5. Privacidad y límites de datos
-
-- La app **solo** recoge datos de posición/batería del dispositivo asignado; sin
-  cámara, micrófono ni contactos.
-- Sin interacción del conductor: la notificación persistente informa que el
-  rastreo está activo (transparencia).
-- Los umbrales de calidad (precisión, velocidad creíble, salto) se evalúan en el
-  servidor (RN-065) — el cliente no descarta posiciones, solo las reporta con
-  `precisionM` real (RF-104).
-
-## 6. Referencias
-
-- ADR-011 (aprobada), ADR-005 (contrato de ingesta), ADR-009 (SLA latencia).
-- `01-requerimientos/`: RF-095..107, RNF-063..068, CA-031..039.
-- `04-arquitectura/04-vistas-especializadas/telemetria-architecture.md` (§2.1, §11.1-bis).
-- `06-api/openapi.yaml` (`POST /telemetry/positions`, schema `TramaTelemetria`).
+La compilación, emulador, pantalla bloqueada, modo avión, reinicio, frecuencia y
+consumo por modelo de teléfono deben registrarse como evidencia antes de afirmar
+validación de campo. La documentación no considera esas pruebas ejecutadas hasta
+que exista el artefacto reproducible.

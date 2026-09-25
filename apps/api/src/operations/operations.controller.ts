@@ -8,6 +8,7 @@ import { ParseBigIntIdPipe } from '../common/pipes/parse-bigint-id.pipe';
 import { z } from 'zod';
 
 const FinishTripSchema = z.object({ kmFinal: z.number().min(0) });
+const TripStateSchema = z.enum(['PROGRAMADO', 'EN_CURSO', 'FINALIZADO', 'CANCELADO']);
 
 @ApiTags('operations')
 @ApiBearerAuth('managementToken')
@@ -20,7 +21,10 @@ export class OperationsController {
   @ApiQuery({ name: 'estado', required: false, enum: ['PROGRAMADO', 'EN_CURSO', 'FINALIZADO', 'CANCELADO'] })
   @ApiResponse({ status: 200, description: 'List of trips' })
   async findAll(@Query('estado') estado?: string) {
-    return this.operationsService.findAll(estado);
+    if (estado === undefined) return this.operationsService.findAll();
+    const parsed = TripStateSchema.safeParse(estado);
+    if (!parsed.success) throw new BadRequestException('estado de viaje inválido');
+    return this.operationsService.findAll(parsed.data);
   }
 
   @Get(':id')

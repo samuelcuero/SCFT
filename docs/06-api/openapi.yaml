@@ -14,193 +14,643 @@ paths:
       deprecated: true
       summary: Alias temporal del readiness
       responses:
-        '200': { description: Servicio listo, content: { application/json: { schema: { $ref: '#/components/schemas/Readiness' } } } }
-        '503': { $ref: '#/components/responses/Error' }
+        "200":
+          {
+            description: Servicio listo,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/Readiness" } },
+              },
+          }
+        "503": { $ref: "#/components/responses/Error" }
   /health/live:
     get:
       security: []
       summary: Liveness del proceso sin consultar dependencias
       responses:
-        '200': { description: Proceso activo, content: { application/json: { schema: { $ref: '#/components/schemas/Liveness' } } } }
+        "200":
+          {
+            description: Proceso activo,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/Liveness" } },
+              },
+          }
   /health/ready:
     get:
       security: []
       summary: Readiness de base de datos y migraciones exactas
       responses:
-        '200': { description: Servicio listo, content: { application/json: { schema: { $ref: '#/components/schemas/Readiness' } } } }
-        '503': { $ref: '#/components/responses/Error' }
+        "200":
+          {
+            description: Servicio listo,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/Readiness" } },
+              },
+          }
+        "503": { $ref: "#/components/responses/Error" }
   /vehicles:
     get:
       summary: Listar vehículos activos
       responses:
-        '200': { description: Vehículos, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Vehicle' } } } } }
+        "200":
+          {
+            description: Vehículos,
+            content:
+              {
+                application/json:
+                  {
+                    schema:
+                      {
+                        type: array,
+                        items: { $ref: "#/components/schemas/Vehicle" },
+                      },
+                  },
+              },
+          }
     post:
       summary: Crear vehículo
-      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CreateVehicle' } } } }
+      requestBody:
+        {
+          required: true,
+          content:
+            {
+              application/json:
+                { schema: { $ref: "#/components/schemas/CreateVehicle" } },
+            },
+        }
       responses:
-        '201': { description: Vehículo creado, content: { application/json: { schema: { $ref: '#/components/schemas/Vehicle' } } } }
-        '400': { $ref: '#/components/responses/Error' }
+        "201":
+          {
+            description: Vehículo creado,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/Vehicle" } },
+              },
+          }
+        "400": { $ref: "#/components/responses/Error" }
   /vehicles/{id}:
     get:
       summary: Consultar vehículo
-      parameters: [{ $ref: '#/components/parameters/Id' }]
+      parameters: [{ $ref: "#/components/parameters/Id" }]
       responses:
-        '200': { description: Vehículo, content: { application/json: { schema: { $ref: '#/components/schemas/Vehicle' } } } }
-        '404': { $ref: '#/components/responses/Error' }
+        "200":
+          {
+            description: Vehículo,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/Vehicle" } },
+              },
+          }
+        "404": { $ref: "#/components/responses/Error" }
   /drivers:
     get:
       summary: Listar conductores activos
-      responses: { '200': { description: Conductores } }
+      responses: { "200": { description: Conductores } }
     post:
       summary: Crear conductor
-      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CreateDriver' } } } }
-      responses: { '201': { description: Conductor creado }, '400': { $ref: '#/components/responses/Error' } }
+      requestBody:
+        {
+          required: true,
+          content:
+            {
+              application/json:
+                { schema: { $ref: "#/components/schemas/CreateDriver" } },
+            },
+        }
+      responses:
+        {
+          "201": { description: Conductor creado },
+          "400": { $ref: "#/components/responses/Error" },
+        }
   /drivers/{id}:
     get:
       summary: Consultar conductor
-      parameters: [{ $ref: '#/components/parameters/Id' }]
-      responses: { '200': { description: Conductor }, '404': { $ref: '#/components/responses/Error' } }
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        {
+          "200": { description: Conductor },
+          "404": { $ref: "#/components/responses/Error" },
+        }
   /devices:
     post:
       summary: Aprovisionar dispositivo; la clave se entrega una sola vez
-      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [serie], properties: { serie: { type: string }, vehiculoId: { $ref: '#/components/schemas/Id' } } } } } }
-      responses: { '201': { description: Dispositivo y clave creados }, '409': { $ref: '#/components/responses/Error' } }
+      requestBody:
+        {
+          required: true,
+          content:
+            {
+              application/json:
+                {
+                  schema:
+                    {
+                      type: object,
+                      required: [serie],
+                      properties:
+                        {
+                          serie: { type: string },
+                          vehiculoId: { $ref: "#/components/schemas/Id" },
+                        },
+                    },
+                },
+            },
+        }
+      responses:
+        {
+          "201": { description: Dispositivo y clave creados },
+          "409": { $ref: "#/components/responses/Error" },
+        }
+  /devices/me:
+    get:
+      security: [{ deviceKey: [] }]
+      summary: Validar credencial y obtener la configuración del rastreador
+      responses:
+        "200":
+          description: Estado y configuración del dispositivo
+          content:
+            {
+              application/json:
+                { schema: { $ref: "#/components/schemas/CurrentDevice" } },
+            }
+        "401": { $ref: "#/components/responses/Error" }
   /devices/{id}/vehicle:
     patch:
       summary: Asociar o desasociar vehículo
-      parameters: [{ $ref: '#/components/parameters/Id' }]
-      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [vehiculoId], properties: { vehiculoId: { oneOf: [{ $ref: '#/components/schemas/Id' }, { type: 'null' }] } } } } } }
-      responses: { '200': { description: Asociación actualizada }, '409': { $ref: '#/components/responses/Error' } }
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        {
+          required: true,
+          content:
+            {
+              application/json:
+                {
+                  schema:
+                    {
+                      type: object,
+                      required: [vehiculoId],
+                      properties:
+                        {
+                          vehiculoId:
+                            {
+                              oneOf:
+                                [
+                                  { $ref: "#/components/schemas/Id" },
+                                  { type: "null" },
+                                ],
+                            },
+                        },
+                    },
+                },
+            },
+        }
+      responses:
+        {
+          "200": { description: Asociación actualizada },
+          "409": { $ref: "#/components/responses/Error" },
+        }
+  /devices/{id}/rotate-key:
+    post:
+      summary: Rotar la credencial; el nuevo valor se entrega una sola vez
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200": { description: Credencial rotada }
+        "404": { $ref: "#/components/responses/Error" }
+  /devices/{id}/revoke:
+    post:
+      summary: Revocar inmediatamente la credencial del dispositivo
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        "200": { description: Dispositivo revocado }
+        "404": { $ref: "#/components/responses/Error" }
   /trips:
     get:
       summary: Listar viajes
-      parameters: [{ name: estado, in: query, schema: { type: string, enum: [PROGRAMADO, EN_CURSO, FINALIZADO, CANCELADO] } }]
-      responses: { '200': { description: Viajes } }
+      parameters:
+        [
+          {
+            name: estado,
+            in: query,
+            schema:
+              {
+                type: string,
+                enum: [PROGRAMADO, EN_CURSO, FINALIZADO, CANCELADO],
+              },
+          },
+        ]
+      responses: { "200": { description: Viajes } }
     post:
       summary: Programar viaje sin cambiar todavía el estado del vehículo
-      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CreateTrip' } } } }
-      responses: { '201': { description: Viaje programado }, '409': { $ref: '#/components/responses/Error' } }
+      requestBody:
+        {
+          required: true,
+          content:
+            {
+              application/json:
+                { schema: { $ref: "#/components/schemas/CreateTrip" } },
+            },
+        }
+      responses:
+        {
+          "201": { description: Viaje programado },
+          "409": { $ref: "#/components/responses/Error" },
+        }
   /trips/{id}:
     get:
       summary: Consultar viaje
-      parameters: [{ $ref: '#/components/parameters/Id' }]
-      responses: { '200': { description: Viaje }, '404': { $ref: '#/components/responses/Error' } }
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        {
+          "200": { description: Viaje },
+          "404": { $ref: "#/components/responses/Error" },
+        }
   /trips/{id}/start:
     patch:
       summary: Iniciar viaje y marcar vehículo EN_RUTA atómicamente
-      parameters: [{ $ref: '#/components/parameters/Id' }]
-      responses: { '200': { description: Viaje iniciado }, '409': { $ref: '#/components/responses/Error' } }
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        {
+          "200": { description: Viaje iniciado },
+          "409": { $ref: "#/components/responses/Error" },
+        }
   /trips/{id}/finish:
     patch:
       summary: Finalizar viaje y liberar vehículo atómicamente
-      parameters: [{ $ref: '#/components/parameters/Id' }]
-      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [kmFinal], properties: { kmFinal: { type: number, minimum: 0 } } } } } }
-      responses: { '200': { description: Viaje finalizado }, '409': { $ref: '#/components/responses/Error' } }
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        {
+          required: true,
+          content:
+            {
+              application/json:
+                {
+                  schema:
+                    {
+                      type: object,
+                      required: [kmFinal],
+                      properties: { kmFinal: { type: number, minimum: 0 } },
+                    },
+                },
+            },
+        }
+      responses:
+        {
+          "200": { description: Viaje finalizado },
+          "409": { $ref: "#/components/responses/Error" },
+        }
   /trips/{id}/cancel:
     patch:
       summary: Cancelar viaje
-      parameters: [{ $ref: '#/components/parameters/Id' }]
-      responses: { '200': { description: Viaje cancelado }, '409': { $ref: '#/components/responses/Error' } }
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        {
+          "200": { description: Viaje cancelado },
+          "409": { $ref: "#/components/responses/Error" },
+        }
   /telemetry/positions:
     post:
       security: [{ deviceKey: [] }]
       summary: Aceptar una posición autenticada e idempotente
-      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/TelemetryPosition' } } } }
-      responses: { '202': { description: Aceptada o duplicada }, '401': { $ref: '#/components/responses/Error' } }
+      requestBody:
+        {
+          required: true,
+          content:
+            {
+              application/json:
+                { schema: { $ref: "#/components/schemas/TelemetryPosition" } },
+            },
+        }
+      responses:
+        {
+          "202": { description: Aceptada o duplicada },
+          "401": { $ref: "#/components/responses/Error" },
+        }
+  /telemetry/osmand:
+    post:
+      security: []
+      summary: Formulario OsmAnd de Traccar Client SDK
+      description: >-
+        El SDK 1.0.11 envía POST con application/x-www-form-urlencoded.
+        Se autentica con la credencial opaca id del formulario (obligatoria),
+        sin Bearer ni X-Device-Key. Un 200 confirma recepción durable incluso
+        si la trama fue duplicada o rechazada por calidad. La credencial nunca
+        se almacena en payload_original ni debe aparecer en logs o errores.
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [id, timestamp, lat, lon, accuracy]
+              properties:
+                id: { type: string, minLength: 16, maxLength: 200, description: Credencial opaca del dispositivo }
+                timestamp: { type: string, description: Epoch en segundos/milisegundos o ISO 8601 }
+                lat: { type: number, minimum: -90, maximum: 90 }
+                lon: { type: number, minimum: -180, maximum: 180 }
+                accuracy: { type: number, minimum: 0, maximum: 10000, description: Precisión horizontal en metros }
+                valid: { type: string, enum: ['true', 'false', '1', '0'] }
+                speed: { type: number, minimum: 0, maximum: 270, description: Velocidad en nudos }
+                bearing: { type: number, minimum: 0, maximum: 360 }
+                altitude: { type: number, minimum: -500, maximum: 10000 }
+                batt: { type: number, minimum: 0, maximum: 100 }
+      responses:
+        "200": { description: Aceptada, duplicada o descartada por calidad }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+    get:
+      security: [{ trackerCredential: [] }]
+      summary: Compatibilidad OsmAnd con parámetros query
+      description: >-
+        Recibe peticiones GET de clientes anteriores y las normaliza al modelo canónico.
+        Un 200 confirma recepción durable incluso si la trama fue duplicada o rechazada
+        por calidad. La credencial id nunca se almacena en payload_original ni debe
+        aparecer en logs de proxy, hosting, analítica o errores.
+      parameters:
+        - {
+            name: id,
+            in: query,
+            required: true,
+            description: Credencial opaca del dispositivo,
+            schema: { type: string, minLength: 16, maxLength: 200 },
+          }
+        - {
+            name: timestamp,
+            in: query,
+            required: true,
+            description: Epoch en segundos/milisegundos o ISO 8601,
+            schema: { oneOf: [{ type: integer }, { type: string }] },
+          }
+        - {
+            name: lat,
+            in: query,
+            required: true,
+            schema: { type: number, minimum: -90, maximum: 90 },
+          }
+        - {
+            name: lon,
+            in: query,
+            required: true,
+            schema: { type: number, minimum: -180, maximum: 180 },
+          }
+        - {
+            name: accuracy,
+            in: query,
+            required: true,
+            description: Precisión horizontal en metros,
+            schema: { type: number, minimum: 0 },
+          }
+        - {
+            name: valid,
+            in: query,
+            required: false,
+            schema:
+              { oneOf: [{ type: boolean }, { type: integer, enum: [0, 1] }] },
+          }
+        - {
+            name: speed,
+            in: query,
+            required: false,
+            description: Velocidad en nudos; SCTF la convierte a km/h,
+            schema: { type: number, minimum: 0 },
+          }
+        - {
+            name: bearing,
+            in: query,
+            required: false,
+            description: Rumbo en grados,
+            schema: { type: number, minimum: 0, maximum: 360 },
+          }
+        - {
+            name: altitude,
+            in: query,
+            required: false,
+            description: Altitud en metros,
+            schema: { type: number },
+          }
+        - {
+            name: batt,
+            in: query,
+            required: false,
+            description: Batería en porcentaje,
+            schema: { type: number, minimum: 0, maximum: 100 },
+          }
+      responses:
+        "200": { description: Aceptada, duplicada o descartada por calidad }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
   /telemetry/positions/batch:
     post:
       security: [{ deviceKey: [] }]
       summary: Aceptar entre 1 y 100 posiciones
-      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [positions], properties: { positions: { type: array, minItems: 1, maxItems: 100, items: { $ref: '#/components/schemas/TelemetryPosition' } } } } } } }
-      responses: { '202': { description: Lote procesado }, '401': { $ref: '#/components/responses/Error' } }
+      requestBody:
+        {
+          required: true,
+          content:
+            {
+              application/json:
+                {
+                  schema:
+                    {
+                      type: object,
+                      required: [positions],
+                      properties:
+                        {
+                          positions:
+                            {
+                              type: array,
+                              minItems: 1,
+                              maxItems: 100,
+                              items:
+                                {
+                                  $ref: "#/components/schemas/TelemetryPosition",
+                                },
+                            },
+                        },
+                    },
+                },
+            },
+        }
+      responses:
+        {
+          "202": { description: Lote procesado },
+          "401": { $ref: "#/components/responses/Error" },
+        }
   /telemetry/vehicles/{id}/latest:
     get:
       summary: Última posición válida y frescura
-      parameters: [{ $ref: '#/components/parameters/Id' }]
-      responses: { '200': { description: Posición }, '404': { $ref: '#/components/responses/Error' } }
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        {
+          "200": { description: Posición },
+          "404": { $ref: "#/components/responses/Error" },
+        }
   /telemetry/vehicles/{id}/history:
     get:
       summary: Histórico paginado por cursor temporal
       parameters:
-        - { $ref: '#/components/parameters/Id' }
-        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200 } }
-        - { name: cursor, in: query, schema: { type: string, format: date-time } }
+        - { $ref: "#/components/parameters/Id" }
+        - {
+            name: limit,
+            in: query,
+            schema: { type: integer, minimum: 1, maximum: 200 },
+          }
+        - {
+            name: cursor,
+            in: query,
+            schema: { type: string, format: date-time },
+          }
         - { name: from, in: query, schema: { type: string, format: date-time } }
         - { name: to, in: query, schema: { type: string, format: date-time } }
-      responses: { '200': { description: Página de posiciones } }
+      responses: { "200": { description: Página de posiciones } }
   /telemetry/vehicles/{id}/route:
     get:
       summary: Ruta cronológica y distancia GPS acumulada
       parameters:
-        - { $ref: '#/components/parameters/Id' }
+        - { $ref: "#/components/parameters/Id" }
         - { name: from, in: query, schema: { type: string, format: date-time } }
         - { name: to, in: query, schema: { type: string, format: date-time } }
-      responses: { '200': { description: Ruta y distancia } }
+      responses: { "200": { description: Ruta y distancia } }
   /maintenance/plans:
     get:
       summary: Listar planes de mantenimiento
-      parameters: [{ name: vehiculoId, in: query, schema: { $ref: '#/components/schemas/Id' } }]
-      responses: { '200': { description: Planes } }
-    post: { summary: Crear plan de mantenimiento, responses: { '201': { description: Plan creado }, '400': { $ref: '#/components/responses/Error' } } }
+      parameters:
+        [
+          {
+            name: vehiculoId,
+            in: query,
+            schema: { $ref: "#/components/schemas/Id" },
+          },
+        ]
+      responses: { "200": { description: Planes } }
+    post:
+      {
+        summary: Crear plan de mantenimiento,
+        responses:
+          {
+            "201": { description: Plan creado },
+            "400": { $ref: "#/components/responses/Error" },
+          },
+      }
   /maintenance/vehicles/{id}/history:
     get:
       summary: Consultar historial de mantenimiento
-      parameters: [{ $ref: '#/components/parameters/Id' }]
-      responses: { '200': { description: Historial } }
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses: { "200": { description: Historial } }
   /maintenance/register:
-    post: { summary: Registrar mantenimiento realizado, responses: { '201': { description: Registro creado } } }
+    post:
+      {
+        summary: Registrar mantenimiento realizado,
+        responses: { "201": { description: Registro creado } },
+      }
   /maintenance/alerts:
-    get: { summary: Listar alertas, responses: { '200': { description: Alertas } } }
+    get:
+      {
+        summary: Listar alertas,
+        responses: { "200": { description: Alertas } },
+      }
   /maintenance/alerts/{id}/attend:
     post:
       summary: Atender alerta
-      parameters: [{ $ref: '#/components/parameters/Id' }]
-      responses: { '200': { description: Alerta atendida } }
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses: { "200": { description: Alerta atendida } }
   /finance/categories:
-    get: { summary: Listar categorías de gasto, responses: { '200': { description: Categorías } } }
+    get:
+      {
+        summary: Listar categorías de gasto,
+        responses: { "200": { description: Categorías } },
+      }
   /finance/expenses:
-    post: { summary: Registrar gasto variable, responses: { '201': { description: Gasto creado } } }
+    post:
+      {
+        summary: Registrar gasto variable,
+        responses: { "201": { description: Gasto creado } },
+      }
   /finance/incomes:
-    post: { summary: Registrar ingreso, responses: { '201': { description: Ingreso creado } } }
+    post:
+      {
+        summary: Registrar ingreso,
+        responses: { "201": { description: Ingreso creado } },
+      }
   /finance/trips/{id}:
     get:
       summary: Resumen financiero parcial del viaje
-      parameters: [{ $ref: '#/components/parameters/Id' }]
-      responses: { '200': { description: Resumen } }
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses: { "200": { description: Resumen } }
   /finance/trips/{id}/close:
     post:
       summary: Cerrar financieramente un viaje
-      parameters: [{ $ref: '#/components/parameters/Id' }]
-      responses: { '201': { description: Cierre creado } }
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses: { "201": { description: Cierre creado } }
   /finance/trips/{id}/reopen:
     post:
       summary: Reabrir cierre financiero
-      parameters: [{ $ref: '#/components/parameters/Id' }]
-      responses: { '201': { description: Reapertura creada } }
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses: { "201": { description: Reapertura creada } }
 components:
   securitySchemes:
     managementToken: { type: http, scheme: bearer }
     deviceKey: { type: apiKey, in: header, name: X-Device-Key }
+    trackerCredential: { type: apiKey, in: query, name: id }
   parameters:
-    Id: { name: id, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }
+    Id:
+      {
+        name: id,
+        in: path,
+        required: true,
+        schema: { $ref: "#/components/schemas/Id" },
+      }
   responses:
     Error:
       description: Error normalizado
-      content: { application/json: { schema: { type: object, properties: { error: { type: object, properties: { status: { type: integer }, code: { type: string }, message: {}, path: { type: string }, timestamp: { type: string, format: date-time }, correlationId: { type: string, nullable: true } } } } } } }
+      content:
+        {
+          application/json:
+            {
+              schema:
+                {
+                  type: object,
+                  properties:
+                    {
+                      error:
+                        {
+                          type: object,
+                          properties:
+                            {
+                              status: { type: integer },
+                              code: { type: string },
+                              message: {},
+                              path: { type: string },
+                              timestamp: { type: string, format: date-time },
+                              correlationId: { type: string, nullable: true },
+                            },
+                        },
+                    },
+                },
+            },
+        }
   schemas:
-    Id: { type: string, pattern: '^[1-9][0-9]*$', example: '9007199254740993' }
+    Id: { type: string, pattern: "^[1-9][0-9]*$", example: "9007199254740993" }
     Vehicle:
       type: object
       required: [id, placa, marca, modelo, tipo, anio, odometroActualKm, estado]
       properties:
-        id: { $ref: '#/components/schemas/Id' }
+        id: { $ref: "#/components/schemas/Id" }
         placa: { type: string }
         marca: { type: string }
         modelo: { type: string }
         tipo: { type: string }
         anio: { type: integer, nullable: true }
         odometroActualKm: { type: number }
-        estado: { type: string, enum: [DISPONIBLE, EN_RUTA, EN_MANTENIMIENTO, FUERA_SERVICIO] }
+        estado:
+          {
+            type: string,
+            enum: [DISPONIBLE, EN_RUTA, EN_MANTENIMIENTO, FUERA_SERVICIO],
+          }
     CreateVehicle:
       type: object
       required: [placa, marca, modelo, tipo, anio]
@@ -223,8 +673,8 @@ components:
       type: object
       required: [vehiculoId, conductorId, origen, destino, kmInicial]
       properties:
-        vehiculoId: { $ref: '#/components/schemas/Id' }
-        conductorId: { $ref: '#/components/schemas/Id' }
+        vehiculoId: { $ref: "#/components/schemas/Id" }
+        conductorId: { $ref: "#/components/schemas/Id" }
         origen: { type: string }
         destino: { type: string }
         fechaInicio: { type: string, format: date-time }
@@ -240,7 +690,18 @@ components:
         uptime: { type: number }
     Readiness:
       type: object
-      required: [status, database, migrations, migrationIssues, expectedMigrations, appliedMigrations, redis, timestamp, uptime]
+      required:
+        [
+          status,
+          database,
+          migrations,
+          migrationIssues,
+          expectedMigrations,
+          appliedMigrations,
+          redis,
+          timestamp,
+          uptime,
+        ]
       properties:
         status: { type: string, enum: [ok] }
         database: { type: string, enum: [connected] }
@@ -266,3 +727,37 @@ components:
         movimiento: { type: boolean }
         nivelBateria: { type: integer, minimum: 0, maximum: 100 }
         odometroReportadoKm: { type: number, minimum: 0 }
+        reportedValid:
+          {
+            type: boolean,
+            description: Validez declarada por el dispositivo; false impide persistir la posición,
+          }
+    CurrentDevice:
+      type: object
+      required: [id, serie, active, lastSeenAt, vehicle, telemetry]
+      properties:
+        id: { $ref: "#/components/schemas/Id" }
+        serie: { type: string }
+        active: { type: boolean }
+        lastSeenAt: { type: string, format: date-time, nullable: true }
+        vehicle:
+          nullable: true
+          type: object
+          required: [id, placa, marca, modelo]
+          properties:
+            id: { $ref: "#/components/schemas/Id" }
+            placa: { type: string }
+            marca: { type: string }
+            modelo: { type: string }
+        telemetry:
+          type: object
+          required: [intervalSeconds, accuracy, ingestionUrl]
+          properties:
+            intervalSeconds:
+              {
+                type: integer,
+                minimum: 10,
+                description: Intervalo nominal en segundos,
+              }
+            accuracy: { type: string, enum: [HIGH] }
+            ingestionUrl: { type: string, format: uri }

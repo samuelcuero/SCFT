@@ -98,9 +98,9 @@ metodo empirico de ADR-008 (PERF-01..06).
 
 ## Telemetria movil (ADR-011 — arquitectura aprobada)
 
-- **RNF-063. Ejecucion en segundo plano:** la adquisicion de posiciones debe poder permanecer activa con la pantalla del dispositivo apagada (validado en VT-TELE-001).
+- **RNF-063. Ejecucion en segundo plano:** la adquisicion debe permanecer activa con pantalla apagada; se valida en VT-TELE-001.
 - **RNF-064. Tolerancia a perdida de conectividad:** la solucion debe soportar interrupciones temporales de conectividad sin causar perdida innecesaria de posiciones ya adquiridas localmente (buffer y retransmision), procesando los lotes retransmitidos en orden temporal de adquisicion.
 - **RNF-065. Latencia:** la arquitectura debe permitir recibir y procesar posiciones cercanas a tiempo real bajo condiciones normales de conectividad (criterio cuantitativo: p95 < 5 s — ADR-009).
-- **RNF-066. Consumo:** la frecuencia nominal de adquisicion y transmision es de **30 segundos** (DA-004 resuelta tras VT-TELE-001), valor que equilibra resolucion de ruta, consumo de bateria y datos. Frecuencias menores (p. ej. 20 s) quedan como parametro configurable futuro, no como ajuste del MVP.
+- **RNF-066. Consumo:** la frecuencia nominal inicial es de **30 segundos** (DA-004); su balance real de ruta, batería y datos se valida en VT-TELE-001. Frecuencias menores quedan como parámetro futuro.
 - **RNF-067. Integridad temporal:** las posiciones conservan el timestamp original de adquisicion (`t_dispositivo`, UTC) junto al de recepcion (`t_recepcion`, UTC).
 - **RNF-068. Credenciales de dispositivo:** las credenciales de dispositivo (`X-Device-Key`) se almacenan de forma segura, se rotan y revocan sin afectar a otros dispositivos, y quedan auditadas sus operaciones de alta/cambio/revocacion.

@@ -1,7 +1,7 @@
 # test-strategy.md: SCTF — Estrategia de Pruebas
 
 > **Fase:** 08. Pruebas
-> **Versión:** 2.1 — Actualizado 2026-08-28 (arquitectura MVP aprobada: ADR-011; VT-TELE-001 registrada como evidencia formal; suite de telemetría extendida a RF-095…107 / CA-031…039)
+> **Versión:** 2.2 — Actualizado 2026-09-11 (adaptador OsmAnd implementado; VT-TELE-001 pendiente)
 > **Entradas:** `../01-requerimientos/srs.md` (RF/RNF/RN), `../02-analisis/domain-model.md`, `../04-arquitectura/architecture-overview.md`, `../06-api/openapi.yaml`
 > **Base normativa interna:** RNF-032 (pruebas automatizadas), RNF-059/062 (estándares y cobertura)
 
@@ -58,8 +58,8 @@ Prioridad absoluta: las tres áreas críticas del análisis (telemetría, kilome
 ### 3.2-bis Telemetría móvil (fuente smartphone — ADR-011 aprobada, RF-095…107, RNF-063…068, CA-031…039)
 > **Estado:** arquitectura aprobada. Frecuencia nominal **30 s** (DA-004 resuelta);
 > cliente definitivo: **Traccar Client SDK** integrado en app propia React Native
-> (DA-012 resuelta). Los casos de campo se ejecutaron en **VT-TELE-001**
-> (2026-08-28) y se registran en §6.3.
+> (DA-012 resuelta). Los casos de campo **VT-TELE-001** siguen pendientes y la
+> plantilla de evidencia se define en §6.3.
 
 | Caso | Regla verificada |
 |---|---|
@@ -100,7 +100,7 @@ Ejecutadas contra dependencias reales contenerizadas (PostgreSQL 15 + broker de 
 
 1. **Contratos OpenAPI**: cada endpoint de `docs/06-api/openapi.yaml` responde con el esquema declarado (validación de contrato automatizada).
 2. **Transacciones financieras**: registrar gasto → recalcular indicadores de forma atómica; fallo a mitad no deja estados parciales (R-008).
-3. **Pipeline de ingesta end-to-end**: `POST /api/v1/telemetry/positions` 202 → cola → worker → posiciones/odómetro/eventos/alertas en BD; verificar idempotencia reinyectando el mismo lote (CA-036).
+3. **Ingesta end-to-end actual**: JSON 202 y OsmAnd 200 → transacción → mensaje/posición/actividad; verificar idempotencia, `valid=false` y replay atrasado. Cola/worker se prueban cuando BullMQ exista.
 4. **Hypertables (TimescaleDB)**: chunks y compresión según `schema.md`; retención no afecta datos vigentes (ADR-DB-001).
 5. **Migraciones**: `VNNN__*.sql` aplican limpio sobre vacío y sobre snapshot anónimo de producción; rollback documentado (ADR-007, RNF-058).
 6. **Backups/restauración**: restauración controlada programada verifica integridad financiera post-restore (RNF-041…043).
@@ -127,10 +127,9 @@ Herramientas sugeridas: Playwright o Cypress (SPA web responsive, incluida verif
 
 ## 6. Pruebas de rendimiento y carga (RNF-001…005, R-007)
 
-> **Nota de cierre de DA-004/DA-012 (2026-08-28):** los valores objetivo de
-> capacidad de la fuente móvil ya fueron validados por VT-TELE-001. DA-005/006
-> (tamaño de flota y latencia de visualización) permanecen abiertos hasta la
-> estimación de carga del piloto.
+> **Nota:** 30 s y Traccar Client SDK son decisiones de implementación. Su
+> comportamiento real, capacidad, consumo y latencia permanecen sujetos a
+> VT-TELE-001 y a la estimación de carga del piloto.
 
 ### 6.1 Escenarios obligatorios antes de producción
 | ID | Escenario | Criterio de aceptación inicial |
@@ -141,26 +140,25 @@ Herramientas sugeridas: Playwright o Cypress (SPA web responsive, incluida verif
 | PERF-04 | Propagación posición → mapa | 95 % de posiciones visibles < 5 s (RNF-054) |
 | PERF-05 | Reportes sobre histórico grande (12 meses simulados) | Indicador de procesamiento visible > umbral (RNF-002); tiempo objetivo definido tras PERF-05 |
 | PERF-06 | Volumen acumulado: crecimiento de particiones a 100 M posiciones | Degradación acotada; valida riesgo R-007/R-012 |
-| PERF-07 | **Prueba de campo móvil** (ADR-011): vehículos reales con smartphone; recorridos de referencia medidos; frecuencias 300 s / 30 s | ✅ **EJECUTADA** como VT-TELE-001 (2026-08-28). Resultados en §6.3: 30 s aprobado, Traccar Client SDK validado, direct ingestion. Cierra DA-004 y DA-012 |
+| PERF-07 | **Prueba de campo móvil** (ADR-011): vehículos reales con smartphone; recorrido de referencia, segundo plano, offline/replay, batería y huecos | ⏳ **PENDIENTE**. Debe ejecutarse con `apps/mobile` y conservar el artefacto descrito en §6.3. |
 
-> **PERF-07** se ejecutó como VT-TELE-001 (§6.3). Validó en campo lo que el
-> laboratorio no puede: restricciones de segundo plano (R-015), precisión GPS
-> variable (R-017) y huecos reales (R-020). Los resultados cierran DA-004
-> (frecuencia 30 s) y DA-012 (cliente Traccar Client SDK) para el MVP.
+> **PERF-07** no se considera ejecutada. Las pruebas automatizadas del adaptador
+> no sustituyen las restricciones reales de segundo plano, precisión, batería y
+> conectividad de cada fabricante Android.
 
-### 6.3 VT-TELE-001 — Evidencia formal de prueba de campo
+### 6.3 VT-TELE-001 — Plantilla de evidencia de campo pendiente
 
 | Campo | Valor |
 |---|---|
 | **ID** | VT-TELE-001 |
-| **Fecha** | 2026-08-28 |
+| **Fecha** | Pendiente |
 | **Objetivo** | Validar la fuente de telemetría smartphone como origen de datos del MVP (ADR-011) |
 | **Cliente de rastreo** | Traccar Client SDK integrado en SCTF Mobile Tracking App (React Native) |
 | **Frecuencias probadas** | 300 s, 30 s |
-| **Decisión aprobada** | Frecuencia nominal **30 s**; cliente definitivo Traccar Client SDK; ingesta directa sin Traccar Server (ADR-005). Cierra **DA-004** y **DA-012**. |
+| **Configuración a evaluar** | Frecuencia nominal **30 s**; Traccar Client SDK 1.0.11; ingesta directa sin Traccar Server. |
 | **Criterios evaluados** | Precisión de ruta vs. recorrido de referencia; batería consumida; datos móviles consumidos; huecos detectados (KPI-08); latencia de ingesta (KPI-05); segundo plano con pantalla apagada |
-| **Hallazgos** | Ningún bloqueante. Buffer local absorbió pérdidas transitorias de red; retransmisiones fueron idempotentes (`idMensaje` determinístico). |
-| **Registro vinculado** | `mapeo-ca-tc.md` → TC-FIELD-001 y TC-FIELD-002 (CA-031, CA-035); `02-analisis/decisiones-pendientes.md` → DA-004/DA-012 resueltas; `04-arquitectura/05-decisiones/ADR-011` → actualizada con nota de revisión. |
+| **Hallazgos** | Pendientes: no registrar resultados hasta ejecutar la prueba física. |
+| **Artefacto requerido** | Teléfono/modelo, Android/fabricante, recorrido, frecuencia real, huecos, replay offline, batería y restricciones del SO. |
 
 ### 6.2 Método
 
@@ -168,7 +166,7 @@ Herramientas sugeridas: Playwright o Cypress (SPA web responsive, incluida verif
 - Datos: dataset sintético realista (distribución de viajes, gastos, frecuencias GPS).
 - Entorno: staging dimensionado igual a producción; resultados archivados como línea base por release.
 - Observabilidad durante pruebas: métricas RNF-045…048 activas (latencias, profundidad de cola, errores).
-- **VT-TELE-001 (campo):** smartphone(s) reales con la SCTF Mobile Tracking App, recorridos de referencia kilometrados, registro de batería/datos/huecos/latencia. Resultados en §6.3.
+- **VT-TELE-001 (campo):** pendiente con smartphone real, recorrido de referencia y registro de batería/datos/huecos/latencia según §6.3.
 
 ---
 
@@ -220,7 +218,7 @@ lint → unit → integration(contenedores) → contract(openapi) → build → 
 1. 100 % de casos unitarios de finanzas y telemetría (§3.1, §3.2, §3.2-bis) verdes.
 2. Contratos OpenAPI verificados automáticamente al 100 % de endpoints implementados.
 3. E2E-01…E2E-07 verdes en staging.
-4. PERF-01…PERF-03 ejecutados con resultados dentro de criterios; cifras de capacidad registradas (DA-005/006 pendientes). PERF-07 (VT-TELE-001) ejecutado y registrado (DA-004/DA-012 cerradas para MVP).
+4. PERF-01…PERF-03 ejecutados con resultados dentro de criterios y PERF-07 (VT-TELE-001) ejecutado con artefacto físico registrado.
 5. Checklist OWASP ASVS L1 completado sin hallazgos críticos/altos abiertos.
 6. Cobertura crítica ≥ umbral acordado.
 

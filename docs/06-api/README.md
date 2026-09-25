@@ -1,7 +1,7 @@
 # API — SCTF
 
 > **Fase:** 06. API
-> **Versión:** 1.1-draft — Actualizado 2026-08-28 (arquitectura MVP aprobada: ADR-011, DA-004/012 resueltas)
+> **Versión:** 1.2-draft — Actualizado 2026-09-11
 > **Entradas:** `openapi.yaml`, `architecture-overview.md`, `domain-model.md`
 > **Motor de referencia:** REST + JSON (OpenAPI 3.1)
 
@@ -18,7 +18,8 @@ organizados por Bounded Context. La especificación completa se encuentra en
 | Método | Autenticación | Uso |
 |---|---|---|
 | **Bearer Token (JWT)** | Usuarios del sistema | Todos los endpoints excepto telemetría |
-| **X-Device-Key** | Dispositivos de telemetría (MVP: smartphone con app React Native + Traccar Client SDK — ADR-011 aprobada) | Solo `POST /telemetry/positions` |
+| **X-Device-Key** | Dispositivos y clientes JSON | `GET /devices/me`, `POST /telemetry/positions` y batch |
+| **id (formulario/query)** | Traccar Client SDK (OsmAnd) | `POST /telemetry/osmand` (SDK) y `GET` (compatibilidad); nunca se registra la credencial |
 
 ### Convenciones
 
@@ -80,15 +81,16 @@ organizados por Bounded Context. La especificación completa se encuentra en
 | Método | Endpoint | Descripción | RF |
 |---|---|---|---|
 | `POST` | `/telemetry/positions` | Ingesta de posiciones (30 s nominal, idempotente) | RF-045, RF-095, RF-102..104 |
+| `POST` | `/telemetry/osmand` | Formulario `application/x-www-form-urlencoded` emitido por Traccar Client SDK | RF-045, RF-095, RF-102..104 |
+| `GET` | `/telemetry/osmand` | Compatibilidad OsmAnd con parámetros query | RF-045, RF-095, RF-102..104 |
 | `GET` | `/vehicles/{id}/telemetry/latest` | Última posición válida + estado del dispositivo | RF-054/055 |
 | `GET` | `/vehicles/{id}/telemetry/history` | Serie temporal de posiciones válidas | RF-058 |
 | `GET` | `/vehicles/{id}/telemetry/route` | Ruta reconstruida con cobertura | RF-097 |
 | `GET` | `/trips/{id}/telemetry` | Resumen del viaje: distancia real/planificada y desviación | RF-059, RF-098, RF-106 |
 
-> **Nota:** La ingesta es asíncrona (HTTP 202) con autenticación por dispositivo
-> (`X-Device-Key` — RF-103) e idempotencia por `deviceId + timestamp`
-> (RF-102/RN-066). El procesamiento es posterior (validación estricta,
-> filtrado configurable, persistencia). Ver `telemetria-architecture.md`.
+> **Nota:** La ingesta JSON responde 202; el adaptador OsmAnd responde 200 a una
+> trama aceptada, duplicada o descartada por calidad. Ambos convergen en el mismo
+> servicio transaccional e idempotente. BullMQ todavía no está implementado.
 
 ### 2.5 Monitoreo
 
@@ -185,9 +187,12 @@ Parámetros query:
 
 ### 6.2 Autenticación de Dispositivos
 
-- API Key en header `X-Device-Key`.
+- API Key en header `X-Device-Key` para control/JSON; el SDK usa la misma clave
+  opaca como campo `id` del formulario POST OsmAnd. El adaptador GET acepta
+  esa credencial en el query `id` para compatibilidad.
 - Key hasheada en BD (nunca en texto plano).
-- Key rotable sin downtime (ADR-005).
+- Key rotable y revocable; la rotación requiere re-enrolar la app en este MVP.
+- Access logs de `/telemetry/osmand` deben excluir/redactar el cuerpo y el query string.
 
 ### 6.3 Rate Limiting
 

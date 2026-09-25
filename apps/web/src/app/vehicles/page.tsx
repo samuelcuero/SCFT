@@ -1,20 +1,65 @@
 import Link from 'next/link';
 import { createVehicle } from '../actions';
-import { ApiError, fetchVehicles } from '@/lib/api';
+import { ApiError, fetchVehicles, toApiError } from '@/lib/api';
 import { EmptyState, StatusPill } from '@/components/ui';
 import { Notice } from '@/components/notice';
 import { PageHeader } from '@/components/page-header';
 import { DeviceProvisionForm } from '@/components/device-provision-form';
 import { ApiErrorPanel } from '@/components/api-error-panel';
 import { SubmitButton } from '@/components/submit-button';
+import { DataTable } from '@/components/design-system';
+import { ArrowUpRight, FileCheck2, Gauge, Plus, Truck } from 'lucide-react';
+
+function VehicleArtwork({ state }: { state: string }) {
+  return <div className={`vehicle-artwork ${state === 'EN_RUTA' ? 'on-road' : ''}`} aria-hidden="true">
+    <span className="art-sun" /><span className="art-horizon" />
+    <svg viewBox="0 0 380 150" role="presentation"><path className="truck-trailer" d="M82 44h155v69H82z"/><path className="truck-cab" d="M237 65h48l31 32v16h-79z"/><path className="truck-window" d="M250 72h29l21 23h-50z"/><path className="truck-base" d="M69 111h251v10H69z"/><circle cx="124" cy="122" r="17"/><circle cx="124" cy="122" r="7"/><circle cx="275" cy="122" r="17"/><circle cx="275" cy="122" r="7"/><path className="truck-light" d="M309 101h7v7h-7z"/></svg>
+    <span className="art-plate">SCTF · FLEET</span>
+  </div>;
+}
+
+function vehicleTone(state: string) {
+  if (state === 'DISPONIBLE') return 'good' as const;
+  if (state === 'EN_RUTA') return 'info' as const;
+  if (state === 'FUERA_SERVICIO') return 'bad' as const;
+  return 'warn' as const;
+}
 
 export default async function VehiclesPage({ searchParams }: { searchParams: Promise<{ success?: string; error?: string }> }) {
   const notice = await searchParams;
-  let vehicles = null; let error: ApiError | null = null;
-  try { vehicles = await fetchVehicles(); } catch (cause) { error = cause as ApiError; }
-  return <><PageHeader eyebrow="Directorio operativo" title="Flota" description="Vehículos disponibles, estado operativo y acceso a telemetría." /><Notice {...notice} />
+  let vehicles = null;
+  let error: ApiError | null = null;
+  try { vehicles = await fetchVehicles(); } catch (cause) { error = toApiError(cause); }
+  const available = vehicles?.filter((vehicle) => vehicle.estado === 'DISPONIBLE').length ?? 0;
+  return <>
+    <PageHeader eyebrow="Directorio técnico" title="Gestión de flota" description="Vehículos registrados, estado operativo y acceso a telemetría." actions={<a href="#nuevo-vehiculo" className="primary-button"><Plus size={15} /> Registrar vehículo</a>} />
+    <Notice {...notice} />
     {error ? <ApiErrorPanel error={error} /> : null}
-    <section className="grid gap-6 xl:grid-cols-[1fr_360px]"><div>{vehicles?.length === 0 ? <EmptyState>No hay vehículos. Registre el primero desde el formulario.</EmptyState> : vehicles ? <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white"><table className="w-full text-left text-sm"><thead className="bg-slate-950 text-[10px] uppercase tracking-wider text-slate-400"><tr><th className="p-4">Placa</th><th className="p-4">Vehículo</th><th className="p-4">Odómetro</th><th className="p-4">Estado</th><th className="p-4"></th></tr></thead><tbody className="divide-y divide-slate-100">{vehicles.map((vehicle) => <tr key={vehicle.id}><td className="p-4 font-mono font-bold">{vehicle.placa}</td><td className="p-4">{vehicle.marca} {vehicle.modelo}<span className="block text-xs text-slate-500">{vehicle.tipo} · {vehicle.anio}</span></td><td className="p-4 tabular-nums">{vehicle.odometroActualKm.toLocaleString('es-CO')} km</td><td className="p-4"><StatusPill tone={vehicle.estado === 'DISPONIBLE' ? 'good' : 'warn'}>{vehicle.estado}</StatusPill></td><td className="p-4 text-right"><Link className="font-semibold text-cyan-700 hover:underline" href={`/vehicles/${vehicle.id}`}>Telemetría →</Link></td></tr>)}</tbody></table></div> : null}</div>
-      <aside className="grid h-fit gap-6"><form action={createVehicle} className="rounded-lg border border-slate-200 bg-white p-6"><h2 className="font-display text-xl font-semibold">Registrar vehículo</h2><div className="mt-5 grid gap-4">{[['placa','Placa'],['marca','Marca'],['modelo','Modelo'],['tipo','Tipo'],['anio','Año'],['odometroInicialKm','Odómetro inicial']].map(([name,label]) => <label key={name} className="text-xs font-semibold text-slate-600">{label}<input required name={name} type={name === 'anio' || name === 'odometroInicialKm' ? 'number' : 'text'} min="0" className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm" /></label>)}</div><SubmitButton pendingText="Creando…" className="mt-5 w-full rounded-md bg-cyan-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-cyan-800 disabled:cursor-not-allowed disabled:opacity-50">Crear vehículo</SubmitButton></form><DeviceProvisionForm vehicles={vehicles ?? []} /></aside></section>
+    <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--line)] pb-4">
+      <div className="filter-tabs"><span className="filter-tab is-selected">Todos{vehicles ? ` (${vehicles.length})` : ''}</span><span className="filter-tab">Disponibles{vehicles ? ` (${available})` : ''}</span><span className="filter-tab">En ruta{vehicles ? ` (${vehicles.filter((vehicle) => vehicle.estado === 'EN_RUTA').length})` : ''}</span><span className="filter-tab">En taller</span></div>
+      <div className="flex items-center gap-2 text-[11px] text-slate-500"><FileCheck2 size={14} /> Estado operativo basado en API</div>
+    </div>
+    {vehicles?.length === 0 ? <EmptyState>No hay vehículos registrados. Cree el primero con el formulario inferior.</EmptyState> : null}
+    {vehicles?.length ? <section className="vehicle-grid" aria-label="Vehículos">
+      {vehicles.map((vehicle) => <article key={vehicle.id} className="vehicle-card">
+        <VehicleArtwork state={vehicle.estado} />
+        <div className="vehicle-card-content">
+          <div className="flex items-center justify-between gap-2"><span className="vehicle-plate">{vehicle.placa}</span><StatusPill tone={vehicleTone(vehicle.estado)}>{vehicle.estado.replaceAll('_', ' ')}</StatusPill></div>
+          <p className="mt-3 text-[10px] font-semibold uppercase tracking-[.08em] text-slate-500">{vehicle.tipo}</p><h2 className="mt-1 text-[15px] font-bold tracking-tight">{vehicle.marca} {vehicle.modelo}</h2>
+          <div className="vehicle-facts"><div><span>Odómetro</span><strong><Gauge size={13} />{vehicle.odometroActualKm.toLocaleString('es-CO')} km</strong></div><div><span>Año modelo</span><strong>{vehicle.anio ?? '—'}</strong></div></div>
+          <div className="vehicle-docs"><span>Documentación</span><div><StatusPill tone="neutral">SOAT · Sin dato</StatusPill><StatusPill tone="neutral">Tecno · Sin dato</StatusPill></div></div>
+          <Link className="vehicle-detail-link" href={`/vehicles/${vehicle.id}`}>Ver ficha técnica <ArrowUpRight size={14} /></Link>
+        </div>
+      </article>)}
+    </section> : null}
+
+    <section className="mt-7 grid items-start gap-5 xl:grid-cols-2">
+      <form id="nuevo-vehiculo" action={createVehicle} className="panel p-5">
+        <div className="mb-4 flex items-center gap-2"><span className="section-icon"><Truck size={17} /></span><div><h2 className="panel-title">Registrar vehículo</h2><p className="mt-1 text-[11px] text-slate-500">Agregue una unidad al directorio de flota.</p></div></div>
+        <div className="grid gap-3 sm:grid-cols-2">{[['placa','Placa','text'],['marca','Marca','text'],['modelo','Modelo','text'],['tipo','Tipo','text'],['anio','Año','number'],['odometroInicialKm','Odómetro inicial (km)','number']].map(([name,label,type]) => <label key={name} className="form-field">{label}<input required name={name} type={type} min={type === 'number' ? '0' : undefined} /></label>)}</div>
+        <SubmitButton pendingText="Creando…" className="primary-button mt-4"><Plus size={14} /> Crear vehículo</SubmitButton>
+      </form>
+      <DeviceProvisionForm vehicles={vehicles ?? []} />
+    </section>
   </>;
 }

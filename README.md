@@ -7,12 +7,13 @@ SCTF centraliza vehículos, conductores, viajes, telemetría GPS, mantenimiento 
 | Capacidad | Estado actual |
 |---|---|
 | PostgreSQL + TimescaleDB y Redis con Docker | Implementada para desarrollo local |
-| Migraciones SQL versionadas V001–V007 | Implementadas; SQL es la autoridad del esquema |
+| Migraciones SQL versionadas V001–V009 | Implementadas; SQL es la autoridad del esquema |
 | Vehículos, conductores, viajes y dispositivos | API y vistas operativas básicas |
-| Ingesta autenticada e idempotente | Implementada de forma síncrona |
+| Ingesta JSON y adaptador OsmAnd para Traccar SDK | Implementada de forma síncrona e idempotente |
 | Última posición, frescura y Mapbox | Implementada; Mapbox es opcional |
 | Mantenimiento y finanzas | API y vistas parciales de MVP |
-| Clerk/RBAC, BullMQ, R2 y aplicación móvil | Planificados; no se simulan como terminados |
+| App móvil Android (React Native + Traccar SDK) | Implementación inicial; falta validación en emulador/campo |
+| Clerk/RBAC, BullMQ y R2 | Planificados; no se simulan como terminados |
 
 ## Inicio limpio y reproducible
 
@@ -29,6 +30,8 @@ pnpm dev
 ```
 
 Use el mismo valor de `MANAGEMENT_API_KEY` en la API y en la web. `NEXT_PUBLIC_MAPBOX_TOKEN` es opcional: sin él, la ficha y la telemetría siguen funcionando y la vista muestra un aviso en lugar del mapa.
+
+`LOCAL_ACTOR_EMAIL` es una variable solo de la API para las escrituras locales de finanzas y mantenimiento. Su valor por defecto es `admin@sctf.local`, creado por el seed. No representa autenticación de usuario ni debe exponerse como `NEXT_PUBLIC_*`.
 
 Servicios:
 
@@ -55,13 +58,14 @@ pnpm build
 | Síntoma | Diagnóstico | Acción |
 |---|---|---|
 | Prisma `P1001` o readiness `503` | PostgreSQL detenido | Ejecute `pnpm dev:setup`; luego `pnpm dev:check` |
+| `permission denied` al acceder a `/var/run/docker.sock` | La cuenta local no puede controlar Docker | Inicie Docker y agregue la cuenta al grupo Docker según el procedimiento de su sistema; vuelva a abrir la sesión y ejecute `pnpm dev:check` |
 | Migración marcada `CHANGED` | Un SQL ya aplicado fue editado | Restaure ese archivo y cree una migración nueva |
 | Web indica configuración incompleta | Falta env local de web | Copie `.env.local.example` y reinicie Next.js |
 | API responde `401` | Las claves de API y web no coinciden | Iguale `MANAGEMENT_API_KEY`; nunca use `NEXT_PUBLIC_` |
 | Puerto 3000, 4001, 5432 o 6379 ocupado | Otro proceso usa el puerto | Detenga el proceso o ajuste la configuración explícitamente |
 | Mapa no disponible | Falta token Mapbox | Configure `NEXT_PUBLIC_MAPBOX_TOKEN`; el resto de la ficha funciona |
 | Readiness indica migraciones faltantes, extra o modificadas | El estado aplicado difiere de los SQL locales | Ejecute `pnpm --filter @sctf/database db:status`; restaure SQL modificados o aplique los pendientes |
-| `Cannot find module './NNN.js'` desde `.next/server` | Artefactos de desarrollo/producción antiguos o mezclados | Detenga Next y ejecute `pnpm --filter @sctf/web clean`; desarrollo usa `.next-dev` y producción usa `.next` |
+| `Cannot find module './NNN.js'` desde `.next/server` | Artefactos de desarrollo/producción antiguos o mezclados | Detenga Next y ejecute `pnpm --filter @sctf/web clean && pnpm --filter @sctf/web dev`; desarrollo usa `.next-dev` y producción usa `.next` |
 
 ## Autenticación técnica temporal
 
@@ -77,6 +81,28 @@ curl -X POST http://localhost:4001/api/v1/telemetry/positions \
 ```
 
 El formulario de dispositivos muestra una credencial nueva exactamente una vez. Guárdela en ese momento.
+
+Traccar Client SDK usa el mismo valor como `deviceId` y envía OsmAnd mediante
+`POST /api/v1/telemetry/osmand` con un formulario `application/x-www-form-urlencoded`
+(GET se conserva para compatibilidad). SCTF convierte nudos a km/h, genera un
+`idMensaje` determinístico y responde `200` también a duplicados o descartes por
+calidad. El endpoint JSON anterior permanece para simuladores.
+
+```bash
+curl --request POST http://localhost:4001/api/v1/telemetry/osmand \
+  --data-urlencode 'id=sctf_dev_device_key' \
+  --data-urlencode "timestamp=$(date +%s)" \
+  --data-urlencode 'lat=3.4516' \
+  --data-urlencode 'lon=-76.5320' \
+  --data-urlencode 'accuracy=8' \
+  --data-urlencode 'speed=10'
+```
+
+Para ejecutar Android consulte [`apps/mobile/README.md`](apps/mobile/README.md).
+La API debe definir `PUBLIC_API_URL` con una dirección alcanzable por el teléfono
+y `TELEMETRY_INTERVAL_SECONDS=30`. Los proxies y proveedores de hosting deben
+omitir o redactar el query string de `/telemetry/osmand`, porque contiene la
+credencial `id`; los logs de NestJS ya registran solo el pathname.
 
 ## Migraciones
 

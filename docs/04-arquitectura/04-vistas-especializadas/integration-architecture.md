@@ -59,7 +59,7 @@ Los dispositivos de telemetría son fuentes de datos externas que transmiten tra
 - Velocidad y rumbo.
 - Eventos (según capacidad del dispositivo).
 
-> **MVP (ADR-011 — arquitectura aprobada tras VT-TELE-001):** el dispositivo es
+> **MVP (ADR-011; validación física VT-TELE-001 pendiente):** el dispositivo es
 > el **smartphone del conductor** (`tipo_fuente = MOBILE_GPS`), con GPS/GNSS y la
 > app propietaria **React Native + TypeScript integrando Traccar Client SDK**
 > (DA-012 resuelta), que transmite automáticamente en segundo plano cada **30 s**

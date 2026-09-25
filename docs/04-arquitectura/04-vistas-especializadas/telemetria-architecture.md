@@ -19,7 +19,7 @@ La telemetría es el subsistema de mayor volumen y velocidad de datos dentro del
 
 Esta vista especializada documenta la arquitectura interna del subsistema de telemetría, complementando el C4 Level 2 (Containers) sin duplicar su contenido.
 
-> **Fuente de telemetría del MVP (ADR-011 — arquitectura aprobada tras VT-TELE-001):**
+> **Fuente de telemetría del MVP (ADR-011):**
 > el dispositivo es el **smartphone del conductor** (`tipo_fuente = MOBILE_GPS`),
 > con la app propietaria **React Native + Traccar Client SDK**, transmisión
 > automática en segundo plano a frecuencia nominal de **30 segundos**. Ver §2.1.
@@ -57,7 +57,7 @@ Este documento cubre:
 
 | Nivel | Contenido |
 |---|---|
-| **Decidido y validado** | El MVP usa el GPS/GNSS del smartphone del conductor como fuente primaria de telemetría (restricción de presupuesto: sin hardware GPS dedicado). **Validado en prueba de campo VT-TELE-001** (30 s, segundo plano, pantalla apagada). |
+| **Decidido; validación pendiente** | El MVP usa el GPS/GNSS del smartphone del conductor como fuente primaria. La prueba Android de 30 s, segundo plano y pantalla apagada debe generar un artefacto de campo antes de considerarse validada. |
 | **Decidido** | Cliente móvil de producción: **app propietaria mínima React Native + TypeScript integrando Traccar Client SDK** (DA-012 resuelta). El SDK gestiona segundo plano, persistencia local y retransmisión. |
 | **Decidido** | Frecuencia nominal de transmisión: **30 segundos** (DA-004 resuelta). 20 s queda como parámetro configurable futuro. |
 | **Descartado** | Traccar Server como intermediario; app externa de rastreo como producto; GPS dedicado en el MVP (evolución futura vía `DEDICATED_GPS`). |
@@ -76,16 +76,16 @@ Smartphone — SCTF Mobile Tracking App (React Native)
     ↓
 Traccar Client SDK (segundo plano, buffer local, reintentos)
     ↓
-GPS/GNSS — posición cada 30 s
-    ↓ HTTPS (POST /api/v1/telemetry/positions, X-Device-Key — ADR-005)
-Telemetry Ingress → Cola Redis/BullMQ → Workers → PostgreSQL + TimescaleDB (ADR-003)
+GPS/GNSS — posición nominal cada 30 s
+    ↓ HTTPS (GET /api/v1/telemetry/osmand, query id — protocolo OsmAnd)
+Adaptador OsmAnd → ingesta canónica transaccional → PostgreSQL + TimescaleDB
 ```
 
 ### 2.1.3 Implicaciones específicas del origen móvil
 
-- **Operación en segundo plano** (RNF-063): **validada** en VT-TELE-001 con
-  pantalla apagada; el SDK gestiona el servicio en primer plano con notificación
-  persistente (mitiga R-015).
+- **Operación en segundo plano** (RNF-063): el SDK gestiona el servicio en primer
+  plano con notificación persistente. La comprobación con pantalla apagada sigue
+  pendiente de evidencia en emulador y dispositivo físico.
 - **Batería y conectividad** (R-013/R-016): frecuencia nominal 30 s resuelta
   (RNF-066, DA-004) tras verificar equilibrio entre resolución, batería y datos.
 - **Buffer local e idempotencia** (RNF-064, RF-102/RN-066): ante pérdida de

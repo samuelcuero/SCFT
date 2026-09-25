@@ -36,12 +36,9 @@ Una plataforma centralizada web/móvil conectada a dispositivos de rastreo que a
 - La telemetría debe poder operar en segundo plano durante la operación (pantalla apagada).
 
 > Estas restricciones justifican la decisión de usar el GPS/GNSS del smartphone del
-> conductor como fuente de telemetría del MVP (ADR-011). Tras la prueba de campo
-> **VT-TELE-001**, la operación en segundo plano con pantalla apagada está
-> **validada**, y las decisiones abiertas quedaron resueltas: frecuencia nominal
-> de **30 segundos** (DA-004) y cliente móvil **React Native + Traccar Client SDK**
-> en app propietaria con ingesta directa (DA-012). El estado del proyecto es
-> **arquitectura aprobada para el MVP**.
+> conductor como fuente de telemetría del MVP (ADR-011), con frecuencia nominal
+> inicial de **30 segundos** y cliente **React Native + Traccar Client SDK**.
+> Segundo plano, pantalla apagada y consumo siguen pendientes de VT-TELE-001.
 
 ## Trazabilidad
 

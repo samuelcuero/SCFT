@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { ApiError, apiRequest } from '@/lib/api';
+import { apiRequest, toApiError } from '@/lib/api';
 
 const text = (data: FormData, name: string) => String(data.get(name) ?? '').trim();
 const number = (data: FormData, name: string) => Number(data.get(name));
@@ -13,7 +13,7 @@ async function mutate(path: string, request: () => Promise<unknown>) {
   params.set('success', 'Operación completada');
   let destination = `${pathname}?${params}`;
   try { await request(); revalidatePath(pathname); revalidatePath('/'); }
-  catch (error) { const message = error instanceof ApiError ? error.message : 'No fue posible completar la operación'; params.delete('success'); params.set('error', message); destination = `${pathname}?${params}`; }
+  catch (error) { const message = toApiError(error).message; params.delete('success'); params.set('error', message); destination = `${pathname}?${params}`; }
   redirect(destination);
 }
 
@@ -47,7 +47,7 @@ export async function provisionDevice(_previous: DeviceProvisionState, data: For
     revalidatePath('/vehicles');
     return { deviceKey: result.deviceKey, warning: result.warning };
   } catch (cause) {
-    return { error: cause instanceof ApiError ? cause.message : 'No fue posible provisionar el dispositivo' };
+    return { error: toApiError(cause, 'No fue posible provisionar el dispositivo').message };
   }
 }
 export async function closeTripFinancially(id: string, data: FormData) {

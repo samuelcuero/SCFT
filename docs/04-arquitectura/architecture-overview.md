@@ -85,9 +85,9 @@ graph TD
 | **Domain Service – Operación** | Vehículos, conductores, viajes, estados y disponibilidad. |
 | **Domain Service – Finanzas** | Ingresos, gastos, imputación y cálculo de rentabilidad. |
 | **Domain Service – Mantenimiento** | Planes preventivos, alertas y registro de servicios. |
-| **Telemetry Ingress** | Recepción (`POST /api/v1/telemetry/positions`), validación estricta (Zod — RF-104), idempotencia (RF-102/RN-066) y encolado. |
-| **Cola de procesamiento** | **Redis + BullMQ**: separa ingesta de procesamiento (decisión confirmada en ADR-011). |
-| **Telemetry Processor** | Worker asíncrono: filtrado configurable, cálculo de distancia, actualización de posición y kilometraje. |
+| **Telemetry Ingress** | Recepción JSON y adaptador OsmAnd (`GET /api/v1/telemetry/osmand`), validación, idempotencia y persistencia transaccional síncrona. |
+| **Cola de procesamiento** | **Redis + BullMQ planificado**; Redis está disponible pero aún no procesa telemetría. |
+| **Telemetry Processor** | Procesamiento síncrono actual; worker asíncrono planificado. |
 | **OLTP** | Datos transaccionales (viajes, gastos, vehículos, usuarios, etc.). |
 | **Almacén de Telemetría** | Posiciones, mensajes e histórico de alta frecuencia — **PostgreSQL + TimescaleDB hypertables** (ADR-003 revisada). |
 | **Almacenamiento de Archivos** | Evidencias fotográficas de gastos y documentos de mantenimiento. |
@@ -217,7 +217,7 @@ graph TB
     API --> DomainFin
     API --> DomainMaint
 
-    MobileApp -->|"POST /api/v1/telemetry/positions<br/>HTTPS + X-Device-Key"| TelemetryIngress
+    MobileApp -->|"GET /api/v1/telemetry/osmand<br/>HTTPS + id opaco"| TelemetryIngress
     TelemetryIngress --> Queue
     Queue --> TelemetryProc
     TelemetryProc --> TSDB

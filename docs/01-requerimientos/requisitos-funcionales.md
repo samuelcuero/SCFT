@@ -81,14 +81,14 @@
 - **RF-051. Validacion:** validar datos antes de tratarlos como informacion valida.
 - **RF-052. Datos invalidos:** identificar y registrar datos que incumplan reglas.
 
-## Telemetria movil (ADR-011 — arquitectura aprobada tras VT-TELE-001)
+## Telemetria movil (ADR-011 — arquitectura adoptada; VT-TELE-001 pendiente)
 
 > Fuente MVP: GPS/GNSS del smartphone del conductor (`tipo_fuente = MOBILE_GPS`),
 > app propietaria **React Native + Traccar Client SDK**, frecuencia nominal
 > **30 segundos** (DA-004 resuelta), ingesta directa sin Traccar Server (DA-012 resuelta).
 
 - **RF-095. Transmision automatica:** permitir la transmision de posiciones sin requerir intervencion continua del conductor, a la frecuencia nominal de 30 segundos.
-- **RF-096. Operacion en segundo plano:** permitir que la adquisicion de posiciones permanezca activa con la pantalla del dispositivo apagada (validado en prueba de campo VT-TELE-001).
+- **RF-096. Operacion en segundo plano:** permitir adquisición con pantalla apagada; aceptación física pendiente en VT-TELE-001.
 - **RF-097. Reconstruccion de ruta:** reconstruir la ruta recorrida a partir de la secuencia temporal de posiciones validas.
 - **RF-098. Calculo de distancia:** calcular la distancia recorrida como suma de las distancias entre posiciones validas consecutivas filtradas (P1 → P2 → … → Pn); nunca como distancia geografica directa entre origen y destino.
 - **RF-099. Estado movimiento/parada:** determinar el estado de movimiento o parada a partir de la informacion disponible.

@@ -1,18 +1,35 @@
-import { Injectable, NotFoundException, Logger, UnauthorizedException, BadRequestException } from '@nestjs/common';
-import { createHash } from 'node:crypto';
+import { Injectable, NotFoundException, Logger, BadRequestException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { TelemetryPositionDto } from './dto/telemetry.dto';
-import { evaluateTelemetryQuality, haversineMeters } from './telemetry-quality';
+import { classifyTelemetryFreshness, evaluateTelemetryQuality, haversineMeters } from './telemetry-quality';
+import { DeviceCredentialService } from '../devices/device-credential.service';
+import { normalizeOsmAndQuery, readOsmAndCredential } from './dto/osmand.dto';
 
 @Injectable()
 export class TelemetryService {
   private readonly logger = new Logger(TelemetryService.name);
 
-  constructor(private prismaService: PrismaService) {}
+  constructor(
+    private readonly prismaService: PrismaService,
+    private readonly credentials: DeviceCredentialService,
+  ) {}
 
   async ingest(deviceKey: string | undefined, dto: TelemetryPositionDto) {
-    const device = await this.authenticateDevice(deviceKey);
+    const device = await this.credentials.authenticate(deviceKey);
+    return this.ingestForDevice(device, dto);
+  }
+
+  async ingestOsmAnd(query: Record<string, unknown>) {
+    const credential = readOsmAndCredential(query);
+    const device = await this.credentials.authenticate(credential);
+    return this.ingestForDevice(device, normalizeOsmAndQuery(query, device.id));
+  }
+
+  async ingestForDevice(
+    device: Awaited<ReturnType<DeviceCredentialService['authenticate']>>,
+    dto: TelemetryPositionDto,
+  ) {
     const dispositivoId = device.id;
     const receivedAt = new Date();
     const tDispositivoDate = new Date(dto.tDispositivo);
@@ -80,15 +97,6 @@ export class TelemetryService {
     return { status: resultado, idMensaje: dto.idMensaje, acceptedAt: receivedAt.toISOString() };
   }
 
-  private async authenticateDevice(deviceKey: string | undefined) {
-    if (!deviceKey) throw new UnauthorizedException('Falta la cabecera X-Device-Key');
-    const digest = createHash('sha256').update(deviceKey).digest('hex');
-    const device = await this.prismaService.client.dispositivo.findFirst({ where: { credencialHash: digest } });
-
-    if (!device?.activo) throw new UnauthorizedException('Credencial de dispositivo inválida o revocada');
-    return device;
-  }
-
   async ingestBatch(deviceKey: string | undefined, dtos: TelemetryPositionDto[]) {
     const results = await Promise.allSettled(
       dtos.map((dto) => this.ingest(deviceKey, dto)),
@@ -116,7 +124,6 @@ export class TelemetryService {
       throw new NotFoundException(`No hay posiciones registradas para el vehículo ${vehiculoId}`);
     }
 
-    const ageMs = Date.now() - pos.tRecepcion.getTime();
     return {
       vehiculoId: pos.vehiculoId.toString(),
       dispositivoId: pos.dispositivoId.toString(),
@@ -126,7 +133,7 @@ export class TelemetryService {
       tDispositivo: pos.tDispositivo.toISOString(),
       tRecepcion: pos.tRecepcion.toISOString(),
       quality: 'VALIDO',
-      freshness: ageMs <= 60_000 ? 'CURRENT' : ageMs <= 5 * 60_000 ? 'STALE' : 'OFFLINE',
+      freshness: classifyTelemetryFreshness(pos.tDispositivo),
       velocidadKmh: pos.velocidadKmh ? pos.velocidadKmh.toNumber() : undefined,
       rumbo: pos.rumbo,
       nivelBateria: pos.nivelBateria,

@@ -31,14 +31,13 @@ El motor configurable (ADR-002) acepta cualquier método sin cambio estructural.
 
 ## DA-004. Frecuencia de telemetría (movil, ADR-011) — ✅ RESUELTA
 
-**Estado: resuelta tras la prueba de campo VT-TELE-001 (2026-08).** Frecuencia
-nominal del MVP: **30 segundos**, con transmisión en segundo plano y pantalla
-apagada validada.
+**Estado: valor inicial decidido; validación VT-TELE-001 pendiente.** Frecuencia
+nominal del MVP: **30 segundos**.
 
 Valores evaluados:
 
 - **300 s** — descartada: insuficiente para reconstrucción detallada de ruta.
-- **30 s** — **aprobada**: equilibrio verificado entre resolución de ruta,
+- **30 s** — **seleccionada para el piloto**: equilibrio esperado entre resolución de ruta,
   batería, datos, volumen (≈ 960 posiciones/viaje de 8 h; ≈ 96 000 posiciones/día
   con 100 vehículos) y continuidad (KPI-08).
 - **20 s** — descartada para el MVP; queda como parámetro configurable futuro
@@ -100,10 +99,10 @@ mínima en React Native + TypeScript integrando Traccar Client SDK**, que gestio
 rastreo en segundo plano, persistencia local y retransmisión ante pérdida de
 conectividad. Traccar Client (app externa) fue solo herramienta de la fase de
 validación técnica; **no se despliega Traccar Server** — la app transmite
-directamente al contrato propio (`POST /api/v1/telemetry/positions`, ADR-005).
+directamente al adaptador OsmAnd (`GET /api/v1/telemetry/osmand`, ADR-005).
 
 La abstracción `DispositivoTelemetria` (ADR-011) mantiene el dominio aislado de
-esta elección. **Afecta:** RNF-063 (segundo plano, validado en VT-TELE-001),
+esta elección. **Afecta:** RNF-063 (segundo plano pendiente de evidencia física),
 RNF-064 (buffer), R-013..R-021.
 
 ---

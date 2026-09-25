@@ -124,13 +124,13 @@
 
 ### 2.8 Telemetría móvil (CA-031..039 — ADR-011 aprobada)
 
-> **VT-TELE-001** (2026-08-28) es la prueba de campo formal que cierra DA-004
+> **VT-TELE-001** es la prueba de campo pendiente para comprobar DA-004
 > (30 s) y DA-012 (Traccar Client SDK). Se registra como TC-FIELD-001/002.
 
 | CA | Descripción | TC | Tipo | Descripción |
 |---|---|---|---|---|
 | CA-031 | Transmisión automática en segundo plano | TC-UNIT-024 | Unit | Adquisición activa con pantalla apagada (RF-095/096, RNF-063) |
-| CA-031 | | **TC-FIELD-001** | **Campo** | **VT-TELE-001 (EJECUTADA 2026-08-28):** recorrido real con pantalla apagada; posiciones continuas (RF-096) |
+| CA-031 | | **TC-FIELD-001** | **Campo** | **PENDIENTE:** recorrido real con pantalla apagada; posiciones continuas (RF-096) |
 | CA-032 | Tolerancia a pérdida de conectividad | TC-UNIT-025 | Unit | Buffer local + retransmisión sin duplicados (RNF-064, RN-042) |
 | CA-032 | | TC-INT-031 | Int | Conexión interrumpida → reconexión → posiciones del buffer procesadas |
 | CA-033 | Distancia por segmentos | TC-UNIT-026 | Unit | Suma de segmentos entre posiciones válidas consecutivas (RN-061) |
@@ -138,7 +138,7 @@
 | CA-034 | Asociación dispositivo-vehículo | TC-INT-032 | Int | Tramas de un smartphone se atribuyen solo a su vehículo (RN-038/062) |
 | CA-034 | | TC-INT-033 | Int | Reasignación de dispositivo cierra asociación anterior y audita (UC-018, RF-107, RN-064) |
 | CA-035 | Detección de silencio del dispositivo | TC-UNIT-028 | Unit | Silencio > umbral → hueco registrado (KPI-08) + alerta (RF-101/057) |
-| CA-035 | | **TC-FIELD-002** | **Campo** | **VT-TELE-001 (EJECUTADA 2026-08-28):** hueco real detectado y registrado durante prueba de campo (R-013/014/018) |
+| CA-035 | | **TC-FIELD-002** | **Campo** | **PENDIENTE:** provocar/documentar hueco real durante prueba de campo (R-013/014/018) |
 | CA-036 | Idempotencia de retransmisión | TC-UNIT-029 | Unit | `idMensaje` determinístico (`deviceId + timestamp`); reinyección → DUPLICADO sin efectos (RF-102, RN-066) |
 | CA-036 | | TC-INT-034 | Int | Lote retransmitido por buffer offline → procesado una sola vez y en orden de adquisición |
 | CA-037 | Autenticación de dispositivo | TC-SEC-006 | Seg | Credencial revocada → 401 inmediato + auditoría; clave nunca en logs (RF-103, RNF-068) |
@@ -189,7 +189,7 @@ Los siguientes TC cubren **requisitos no funcionales** sin CA equivalente:
 | PERF-04 | PERF | RNF-054 | Propagación posición → mapa < 5 s |
 | PERF-05 | PERF | RNF-002 | Reportes sobre 12 meses históricos |
 | PERF-06 | PERF | R-007/R-012 | Crecimiento particiones a 100M posiciones |
-| PERF-07 | CAMPO | ADR-011, DA-004/012, RNF-063..067 | ✅ **VT-TELE-001** (EJECUTADA 2026-08-28): prueba de campo móvil — cierra DA-004 y DA-012 |
+| PERF-07 | CAMPO | ADR-011, DA-004/012, RNF-063..067 | ⏳ **VT-TELE-001 PENDIENTE:** prueba de campo móvil con artefacto físico |
 | SEC-003 | SEG | RNF-013 | TLS obligatorio web/API/ingesta |
 | SEC-004 | SEG | RNF-012/057 | Sin secretos en repo/config |
 | SEC-005 | SEG | RNF-026 | Errores sin stack trace |

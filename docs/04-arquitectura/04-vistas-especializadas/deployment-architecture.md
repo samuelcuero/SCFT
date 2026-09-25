@@ -2,9 +2,11 @@
 
 **Producto:** Sistema de Control y Telemetría de Flotas (SCTF)  
 **Versión:** 1.0  
-**Estado:** Finalizado (v2.0)  
+**Estado:** Vista conceptual histórica — complemento operativo en `docs/07-despliegue/`
 **Fecha:** Agosto 2026  
 **Nivel:** Vista especializada de arquitectura
+
+> **Actualización operativa (2026-09-24):** esta vista es conceptual e incluye modelos y decisiones de infraestructura previos al estado implementado. No representa el despliegue actual: consultar [`docs/07-despliegue/README.md`](../../07-despliegue/README.md) y [ADR-012](../05-decisiones/ADR-012-despliegue-administrado.md) para la propuesta vigente. En particular, los diagramas de hardware GPS, microservicios, cola/worker Redis-BullMQ y la sección que deja RTO/RPO indefinidos son supuestos conceptuales/históricos; el MVP recibe telemetría móvil directamente, procesa síncronamente, y propone RPO ≤ 1 h / RTO ≤ 8 h. No hay hosting de producción aprovisionado.
 
 ---
 
@@ -12,7 +14,7 @@
 
 Este documento define la arquitectura física y de despliegue del SCTF. Presenta una arquitectura lógica de despliegue preparada para concretarse cuando se resuelvan las decisiones pendientes de infraestructura.
 
-> **Importante:** No se define infraestructura definitiva ya que DA-005 (Capacidad inicial), DA-006 (Tiempo real), RTO/RPO y DA-010 (Estilo arquitectónico) siguen pendientes.
+> **Nota histórica:** al redactarse esta vista no se definía infraestructura concreta. Las decisiones operativas actuales y sus pendientes se registran en `docs/07-despliegue/` y ADR-012; el resto de las secciones conserva contexto conceptual, no un inventario de capacidades desplegadas.
 
 ---
 

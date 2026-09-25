@@ -11,7 +11,7 @@ Specification and design documentation for SCTF (Sistema de Control y Telemetrí
 - **ADRs are immutable:** never renumber existing ADRs. New decisions use the next free number in `04-arquitectura/05-decisiones/`.
 - **Diagrams:** prefer Mermaid (`.mmd` or inline blocks). PNG is a derived export; `.mmd` is the source of truth.
 - **Traceability chain:** `RN → RF → UC → US → CA → TC`. Each layer references IDs from the previous layer.
-- **Folder 07 does not exist** — reserved intentionally, skip it.
+- **Folder `07-despliegue/`** documents the operational deployment proposal, runbooks, provider comparison, and release/recovery policies. Keep it distinct from the conceptual deployment architecture view in `04-arquitectura/`.
 
 ## Folder structure
 
@@ -23,6 +23,7 @@ Specification and design documentation for SCTF (Sistema de Control y Telemetrí
 04-arquitectura/ → C4, specialized views, ADRs (entry: architecture-overview.md)
 05-base-datos/   → schema, dictionary, ERDs by context (entry: schema.md)
 06-api/          → OpenAPI contract, endpoint guides, events (entry: openapi.yaml)
+07-despliegue/   → deployment target, provider comparison, release and operations guide (entry: README.md)
 08-pruebas/      → test strategy, pyramid, CA↔TC mapping (entry: test-strategy.md)
 ```
 
@@ -38,9 +39,9 @@ Changes to these must propagate through: analysis → ADR → schema → API →
 
 ## Current state
 
-- Version 2.1 of the documentation set (see `docs/CHANGELOG.md`)
+- Version 2.4.0 of the documentation set (see `CHANGELOG.md`)
 - Several folders marked "en reestructuración" (01, 02, 03, 05, 06, 08)
-- ADR-011 (smartphone as telemetry source) is decided; production client integration (DA-012) and definitive frequency (DA-004) are pending field validation
+- ADR-011 (smartphone as telemetry source), client integration (DA-012), and 30-second nominal frequency (DA-004) are decided; physical field validation remains pending
 
 ## When editing
 

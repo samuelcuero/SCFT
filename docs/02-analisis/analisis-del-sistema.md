@@ -24,7 +24,7 @@ margen porcentual, estado de mantenimiento y disponibilidad de la flota.
 ### Dentro de V1
 Gestión de usuarios, vehículos, conductores, viajes, ingresos, gastos variables y
 fijos, rentabilidad, integración de telemetría (fuente MVP: GPS/GNSS del
-smartphone del conductor — ADR-011, **arquitectura aprobada** tras VT-TELE-001;
+smartphone del conductor — ADR-011, arquitectura adoptada con VT-TELE-001 pendiente;
 app propietaria React Native + Traccar Client SDK, frecuencia nominal 30 s),
 monitoreo geográfico, histórico de telemetría, mantenimiento preventivo, alertas,
 dashboards, reportes, auditoría y configuración.

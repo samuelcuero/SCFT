@@ -69,5 +69,5 @@ completa capa-a-capa se mantiene en `02-analisis` y `08-pruebas`.
 - `TC-xxx` (casos de prueba) se asignará en `08-pruebas/criteria-de-aceptacion-mapeo.md`.
 - `RN-057/058` y `RF-092..094` (kilometraje y conciliación) implementan `DA-001/002` resueltos.
 - `RN-054..056` y `RF-089..091` (cierre y reapertura financiera) implementan `DA-008/009` resueltos.
-- `RF-095..107`, `RN-059..066`, `UC-017..022`, `US-036..041` y `CA-031..039` (telemetría móvil) implementan `ADR-011` (**aprobada** tras la prueba de campo VT-TELE-001); frecuencia nominal **30 s** (DA-004 resuelta) y cliente móvil **React Native + Traccar Client SDK** (DA-012 resuelta).
+- `RF-095..107`, `RN-059..066`, `UC-017..022`, `US-036..041` y `CA-031..039` implementan `ADR-011`; frecuencia nominal inicial **30 s**, cliente React Native + Traccar SDK y aceptación física VT-TELE-001 pendiente.
 - El segundo `RN-006` original, antes renumerado como `RN-057` (D-T05), se renumeró a `RN-063` por colisión con la regla de fuente oficial de kilometraje (ver D-T08 en `glossary.md`).

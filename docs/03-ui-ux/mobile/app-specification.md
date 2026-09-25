@@ -1,90 +1,58 @@
-# Especificación de la App Móvil — SCTF Mobile Tracking App
+# Especificación de SCTF Mobile Tracker
 
-> Aplicación React Native + TypeScript con Traccar Client SDK (ADR-011 aprobada).
-> App deliberadamente **mínima**: el conductor no interactúa durante el viaje.
+Aplicación bare React Native + TypeScript con Traccar Client SDK. Es un agente de
+rastreo mínimo; no contiene viajes, finanzas, mantenimiento ni otras funciones de
+gestión.
 
----
+## Estados implementados
 
-## 1. Alcance funcional (mínimo indispensable)
+### Enrolamiento
 
-```
-SCTF Mobile
-├── Login / identificación del dispositivo
-├── Estado del dispositivo (comunicación + credencial)
-├── Vehículo asignado (asociación activa)
-├── Estado de rastreo (activo/inactivo, última posición)
-├── Permisos GPS (verificación y guía)
-├── Estado de batería
-└── Configuración mínima (intervalo de solo lectura)
-```
+- El administrador aprovisiona el dispositivo y recibe una clave opaca una vez.
+- La app valida esa clave mediante `GET /api/v1/devices/me` con
+  `X-Device-Key` y la guarda en Android Keystore.
+- La clave se usa como `deviceId` del SDK, pero nunca es el ID numérico público.
+- Una clave desconocida, rotada o revocada devuelve `401` y exige enrolar otra.
 
-## 2. Pantallas y componentes
+### Estado del rastreador
 
-### 2.1 Identificación / Login de dispositivo
+La pantalla muestra el vehículo asignado, si el SDK está activo, el último
+contacto conocido por el servidor, el intervalo, problemas de permisos y logs
+diagnósticos recientes con credenciales redactadas. También permite consultar
+`isTracking()`, ejecutar `requestPosition()` y recuperar `getLogs()`.
 
-| Aspecto | Especificación |
+La asociación es de solo lectura. Sin vehículo asociado, la app no inicia el
+rastreo y presenta “Esperando asignación”.
+
+El wrapper React Native documentado no expone el número de posiciones en SQLite
+ni la última lectura GPS local. Por eso la interfaz no inventa esos valores:
+muestra el estado/logs del SDK y `lastSeenAt` del servidor.
+
+## Configuración inicial
+
+| Parámetro | Valor |
 |---|---|
-| Credencial | `X-Device-Key` emitida por el Administrador desde la web (3.3 Dispositivos — UF-004); se ingresa **una vez** y se almacena en almacenamiento seguro del SO (Keychain / Keystore) |
-| Identificación | Al validar la credencial, la app registra `identifier` (serie/IMEI) contra `dispositivos` (RF-088) |
-| Sesión | Persistente; re-autenticación solo al revocar/rotar credencial (RNF-068) |
-| Errores | Credencial inválida/revocada → pantalla de bloqueo con instrucción de contactar al Administrador (CA-037) |
+| Buffer persistente | `true` |
+| Precisión | `HIGH` |
+| Intervalo | 30 segundos, entregado por servidor |
+| Distancia / ángulo | 0 / 0 |
+| Detección de parada | activa, timeout 60 s |
+| Notificación Android | “Rastreo SCTF activo” |
+| Transporte | `GET /api/v1/telemetry/osmand` compatible con OsmAnd |
 
-> La app se autentica como **dispositivo**, nunca con la sesión de un usuario del
-> sistema (RF-103; el conductor no es usuario — D-T07).
+`HIGHEST` no se utiliza porque solicita la frecuencia máxima e ignora los límites
+de intervalo/distancia. El rastreo es continuo después del enrolamiento, no se
+inicia o termina por viaje.
 
-### 2.2 Estado del dispositivo
+## Seguridad y plataforma
 
-- Estado de comunicación local: rastreando / en buffer / sin señal GPS / credencial inválida.
-- Estado según el servidor (`GET /vehicles/{id}/telemetry/latest`): `ONLINE` / `SILENCIO_RECIENTE` / `OFFLINE` (§4-bis de `estados-vehiculo-viaje.md`).
-- `last_seen_at` y resultado del último lote enviado (aceptados / duplicados / rechazados).
+- Android mínimo API 24; Android es la primera plataforma de aceptación.
+- Debug admite HTTP para emulador/LAN. Producción requiere HTTPS tanto en la URL
+  de control como en la URL de ingesta recibida.
+- La credencial no se almacena en AsyncStorage, variables de entorno, logs ni
+  reportes de errores.
+- La app orienta sobre ubicación precisa “todo el tiempo”, notificaciones y
+  restricciones de batería del fabricante.
 
-### 2.3 Vehículo asignado
-
-- Muestra la asociación activa recibida del backend: placa, modelo, conductor (si aplica — RF-100).
-- Read-only: la asociación/disasociación se gestiona **exclusivamente** en la web (UF-004, RF-107, RN-064); la app nunca la modifica.
-- Sin asociación → banner "Dispositivo no asociado" y **no se transmiten posiciones** (evita R-021).
-
-### 2.4 Estado de rastreo
-
-- Indicador principal: **RASTREO ACTIVO / DETENIDO** (badge con redundancia visual — design-system §2).
-- Última posición adquirida (lat/lng, precisión, `t_dispositivo` UTC).
-- Contador de posiciones pendientes en buffer local (indicador de R-016).
-
-### 2.5 Permisos GPS
-
-- Verificación al primer arranque y tras actualizaciones del SO: `ACCESS_FINE_LOCATION` (Android) / ubicación "Siempre" (iOS).
-- Guía paso a paso si el permiso falta o se degradó a "solo mientras se usa" (mitiga R-014).
-- Permisos de notificaciones (servicio en primer plano Android) y exclusión de optimización de batería, solicitados con explicación.
-
-### 2.6 Estado de batería
-
-- Nivel reportado en cada posición (`nivelBateria`, % — RF-104).
-- Indicador local con umbrales del design-system §11.1 (≥ 30 % / 10–29 % / < 10 %).
-- < 10 % → sugerencia de carga (R-013); la transmisión continúa.
-
-### 2.7 Configuración mínima
-
-| Parámetro | Editable en app | Valor |
-|---|---|---|
-| Intervalo de transmisión | ❌ solo lectura | 30 s (fijado por servidor — DA-004; parámetro `telemetria.intervalo_s`) |
-| URL de ingesta | ❌ solo lectura | `POST /api/v1/telemetry/positions` (ADR-005) |
-| Modo de rastreo | ❌ solo lectura | Segundo plano continuo (RNF-063) |
-
-> La configuración se recibe del backend; la app no expone ajustes que puedan
-> romper la calidad del dato (RN-065: los umbrales de filtrado viven en el servidor).
-
----
-
-## 3. No-objetivos (explícitos)
-
-- ❌ Gestión de viajes, gastos, mantenimientos, reportes o finanzas (interfaces de gestión: web responsive).
-- ❌ Edición de asociación dispositivo-vehículo (web + auditoría, RF-107).
-- ❌ Registro manual de posiciones o kilometraje (RN-061/RF-098: todo automático).
-- ❌ Chat/mensajería con el conductor (el conductor no es usuario — D-T07).
-- ❌ Modo demo/pruebas con datos sintéticos en producción.
-
-## 4. Distribución y versiones
-
-- Instalación gestionada por la organización (MDM / distribución controlada); no requiere tienda pública en el MVP.
-- La versión mínima de app compatible se valida contra el contrato de API (openapi.yaml v1.1).
-- Actualizaciones de credencial y parámetros no requieren redeploy (recibidas del backend).
+iOS, QR, push, flujos de negocio y control de rastreo por viaje están fuera de
+este hito.

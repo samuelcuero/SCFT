@@ -43,9 +43,10 @@ export function LiveVehicleTelemetry({ vehicleId, label, initialTelemetry }: Pro
     };
   }, [refresh]);
 
-  if (!telemetry) {
-    return <EmptyState>Este vehículo nunca ha reportado una posición válida. La ficha sigue disponible sin telemetría.</EmptyState>;
-  }
+  if (!telemetry) return <>
+    {error ? <p role="alert" className="mb-4 rounded border border-rose-200 bg-rose-50 p-3 text-xs text-rose-900">No fue posible actualizar la telemetría: {error}</p> : null}
+    <EmptyState>Este vehículo nunca ha reportado una posición válida. La ficha sigue disponible sin telemetría.</EmptyState>
+  </>;
 
   const tone = telemetry.freshness === 'CURRENT' ? 'good' : telemetry.freshness === 'STALE' ? 'warn' : 'bad';
   return <div className="grid gap-6 xl:grid-cols-[360px_1fr]">

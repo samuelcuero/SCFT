@@ -1,13 +1,19 @@
-import { Injectable, NotFoundException, Logger } from '@nestjs/common';
+import { Injectable, NotFoundException, ConflictException, BadRequestException, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateMaintenancePlanDto, RegisterMaintenanceDto } from './dto/maintenance.dto';
 import { mapAlert, mapMaintenance, mapMaintenancePlan } from './maintenance.mapper';
+import { LocalActorService } from '../actors/local-actor.service';
+
+const alertStates = new Set(['PENDIENTE', 'ATENDIDA', 'DESCARTADA']);
 
 @Injectable()
 export class MaintenanceService {
   private readonly logger = new Logger(MaintenanceService.name);
 
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly localActor: LocalActorService,
+  ) {}
 
   async getPlans(vehiculoId?: bigint) {
     const where = vehiculoId ? { vehiculoId, activo: true } : { activo: true };
@@ -48,13 +54,16 @@ export class MaintenanceService {
     return mapMaintenancePlan(plan);
   }
 
-  async registerMaintenance(dto: RegisterMaintenanceDto, registradoPor: bigint) {
+  async registerMaintenance(dto: RegisterMaintenanceDto) {
     const plan = await this.prisma.client.planMantenimiento.findUnique({
       where: { id: BigInt(dto.planId) },
     });
 
     if (!plan) {
       throw new NotFoundException(`Plan ${dto.planId} no encontrado`);
+    }
+    if (plan.vehiculoId !== BigInt(dto.vehiculoId)) {
+      throw new ConflictException(`El plan ${dto.planId} no pertenece al vehículo ${dto.vehiculoId}`);
     }
 
     const mantenimiento = await this.prisma.client.mantenimiento.create({
@@ -64,7 +73,7 @@ export class MaintenanceService {
         kmAlMomento: dto.kmAlMomento,
         tipo: dto.tipo,
         observaciones: dto.observaciones,
-        registradoPor,
+        registradoPor: await this.localActor.resolveId(),
       },
     });
 
@@ -87,6 +96,9 @@ export class MaintenanceService {
   }
 
   async getAlerts(estado?: string) {
+    if (estado !== undefined && !alertStates.has(estado)) {
+      throw new BadRequestException('estado de alerta inválido');
+    }
     const where = estado ? { estado } : {};
     const alertas = await this.prisma.client.alerta.findMany({
       where,
@@ -97,7 +109,7 @@ export class MaintenanceService {
     return alertas.map(mapAlert);
   }
 
-  async attendAlert(alertId: bigint, userId: bigint) {
+  async attendAlert(alertId: bigint) {
     const alerta = await this.prisma.client.alerta.findUnique({
       where: { id: alertId },
     });
@@ -115,7 +127,7 @@ export class MaintenanceService {
       data: {
         estado: 'ATENDIDA',
         atendidaEn: new Date(),
-        atendidaPor: userId,
+        atendidaPor: await this.localActor.resolveId(),
       },
     });
     return mapAlert(updated);
