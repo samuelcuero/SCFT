@@ -2,6 +2,7 @@ import './globals.css';
 import type { Metadata } from 'next';
 import { QueryProvider } from '@/providers/query-provider';
 import { AppShell } from '@/components/app-shell';
+import { ToastProvider, Toaster } from '@/components/toast';
 
 export const metadata: Metadata = {
   title: 'SCTF — Sistema de Control y Telemetría de Flotas',
@@ -17,7 +18,12 @@ export default function RootLayout({
     <html lang="es">
       <body className="min-h-screen bg-slate-50 text-slate-900">
         <a href="#main-content" className="sr-only z-50 bg-white p-3 focus:not-sr-only focus:fixed focus:left-3 focus:top-3">Saltar al contenido</a>
-        <QueryProvider><AppShell>{children}</AppShell></QueryProvider>
+        <ToastProvider>
+          <QueryProvider>
+            <AppShell>{children}</AppShell>
+            <Toaster />
+          </QueryProvider>
+        </ToastProvider>
       </body>
     </html>
   );
