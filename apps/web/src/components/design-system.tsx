@@ -1,8 +1,27 @@
 import Link from 'next/link';
 import type { LucideIcon } from 'lucide-react';
 
-export function KpiCard({ label, value, icon: Icon, note, tone = 'good' }: { label: string; value: React.ReactNode; icon: LucideIcon; note?: string; tone?: 'good' | 'warn' }) {
-  return <article className="kpi-card"><span className="kpi-label">{label}</span><span className="kpi-icon"><Icon size={17} /></span><div className="kpi-value tabular-nums">{value}</div>{note ? <span className={`kpi-note${tone === 'warn' ? ' warn' : ''}`}>{note}</span> : null}</article>;
+export function KpiCard({
+  label,
+  value,
+  icon: Icon,
+  note,
+  tone = 'good',
+}: {
+  label: string;
+  value: React.ReactNode;
+  icon: LucideIcon;
+  note?: string;
+  tone?: 'good' | 'warn' | 'bad' | 'info' | 'neutral';
+}) {
+  return (
+    <article className="kpi-card">
+      <span className="kpi-label">{label}</span>
+      <span className="kpi-icon"><Icon size={17} /></span>
+      <div className="kpi-value tabular-nums">{value}</div>
+      {note ? <span className={`kpi-note ${tone}`}>{note}</span> : null}
+    </article>
+  );
 }
 
 export function FilterTabs({ items, selected }: { items: Array<{ label: string; href: string; count?: number }>; selected?: string }) {

@@ -5,6 +5,7 @@ const tones = {
   warn: 'bg-amber-100 text-amber-900',
   bad: 'bg-rose-100 text-rose-800',
   neutral: 'bg-slate-200 text-slate-700',
+  info: 'bg-blue-100 text-blue-800',
 };
 
 const stateLabels: Record<string, { label: string; tone: 'good' | 'warn' | 'bad' | 'neutral'; icon: React.ReactNode }> = {
@@ -40,7 +41,7 @@ export function StatusPill({
   icon,
 }: {
   children?: React.ReactNode;
-  tone?: 'good' | 'warn' | 'bad' | 'neutral';
+  tone?: 'good' | 'warn' | 'bad' | 'neutral' | 'info';
   state?: string;
   icon?: React.ReactNode;
 }) {
