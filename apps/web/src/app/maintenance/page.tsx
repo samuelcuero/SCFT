@@ -45,7 +45,6 @@ export default async function MaintenancePage({ searchParams }: { searchParams: 
         {selectedPlan ? <div className="p-5">
           <span className="eyebrow-small">PLAN PREVENTIVO · #{selectedPlan.id}</span><h3 className="mt-2 text-lg font-bold">{selectedPlan.nombreTarea}</h3>
           <dl className="detail-list mt-5"><div><dt>Vehículo</dt><dd>{selectedPlan.vehiculo?.placa ?? selectedPlan.vehiculoId}</dd></div><div><dt>Odómetro actual</dt><dd>{selectedVehicle ? `${selectedVehicle.odometroActualKm.toLocaleString('es-CO')} km` : 'Sin dato'}</dd></div><div><dt>Intervalo por distancia</dt><dd>{selectedPlan.intervaloKm ? `${selectedPlan.intervaloKm.toLocaleString('es-CO')} km` : 'No configurado'}</dd></div><div><dt>Intervalo por tiempo</dt><dd>{selectedPlan.intervaloDias ? `${selectedPlan.intervaloDias} días` : 'No configurado'}</dd></div></dl>
-          <div className="reference-progress"><div className="flex items-center justify-between"><strong>Progreso de orden</strong><span>Vista referencial</span></div><div className="progress-track"><i style={{ width: '60%' }} /></div><small>El API actual expone planes, no órdenes ni avance de tareas.</small></div>
         </div> : <div className="p-4"><EmptyState>Los detalles del plan aparecerán al registrar uno.</EmptyState></div>}
       </Panel>
     </section>

@@ -2,8 +2,11 @@
   "$schema": "https://turbo.build/schema.json",
   "ui": "tui",
   "tasks": {
+    "@sctf/database#db:generate": {
+      "cache": false
+    },
     "build": {
-      "dependsOn": ["^build"],
+      "dependsOn": ["@sctf/database#db:generate", "^build"],
       "inputs": ["$TURBO_DEFAULT$", ".env*"],
       "env": ["DATABASE_URL", "SCTF_API_URL", "PUBLIC_API_URL", "TELEMETRY_INTERVAL_SECONDS", "MANAGEMENT_API_KEY", "ALLOW_TEMP_MANAGEMENT_AUTH", "NEXT_PUBLIC_MAPBOX_TOKEN", "SCTF_MOBILE_API_URL"]
     },
@@ -14,15 +17,16 @@
       "outputs": [".next/**", "!.next/cache/**"]
     },
     "lint": {
-      "dependsOn": ["^lint"]
+      "dependsOn": ["@sctf/database#db:generate", "^lint"]
     },
     "check-types": {
-      "dependsOn": ["^check-types"]
+      "dependsOn": ["@sctf/database#db:generate", "^check-types"]
     },
     "test": {
-      "dependsOn": ["^build"]
+      "dependsOn": ["@sctf/database#db:generate", "^build"]
     },
     "dev": {
+      "dependsOn": ["@sctf/database#db:generate", "^build"],
       "cache": false,
       "persistent": true
     },

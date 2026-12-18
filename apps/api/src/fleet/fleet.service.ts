@@ -55,10 +55,16 @@ export class FleetService {
         id: v.conductor.id.toString(),
       } : null,
       dispositivo: v.dispositivo ? {
-        ...v.dispositivo,
         id: v.dispositivo.id.toString(),
+        serie: v.dispositivo.serie,
+        tipoFuente: v.dispositivo.tipoFuente,
+        fabricante: v.dispositivo.fabricante,
+        modelo: v.dispositivo.modelo,
+        activo: v.dispositivo.activo,
         vehiculoId: v.dispositivo.vehiculoId?.toString() || null,
         conductorId: v.dispositivo.conductorId?.toString() || null,
+        lastSeenAt: v.dispositivo.lastSeenAt ?? null,
+        creadoEn: v.dispositivo.creadoEn,
       } : null,
     };
   }

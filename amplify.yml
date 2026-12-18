@@ -1,0 +1,46 @@
+version: 1
+# AWS Amplify Hosting (WEB_COMPUTE / Next.js SSR) build spec for the SCTF pnpm monorepo.
+# Required Amplify environment variable: AMPLIFY_MONOREPO_APP_ROOT=apps/web
+# Runtime variables (set them in Amplify > Hosting > Environment variables):
+#   SCTF_API_URL, MANAGEMENT_API_KEY, ALLOW_TEMP_MANAGEMENT_AUTH, NEXT_PUBLIC_MAPBOX_TOKEN
+applications:
+  - appRoot: apps/web
+    frontend:
+      phases:
+        preBuild:
+          commands:
+            - nvm install 22 && nvm use 22
+            - node --version
+            - npm install -g pnpm@9.0.0
+            # Install from the repository root (the directory with pnpm-workspace.yaml), wherever Amplify starts the shell.
+            # Amplify Hosting requires node-linker=hoisted for pnpm monorepos, which hoists every workspace package on disk
+            # into the root node_modules. Removing the unused backend/mobile workspaces in this ephemeral build container
+            # prevents @sctf/mobile's react@19.1.0 from colliding with @sctf/web's react@19.2.8 and skips Prisma/Nest/RN.
+            # pnpm still resolves @sctf/web and @sctf/shared-types against the versions locked in pnpm-lock.yaml.
+            - |
+              APP_DIR="$(pwd)"
+              ROOT_DIR="$APP_DIR"
+              while [ ! -f "$ROOT_DIR/pnpm-workspace.yaml" ] && [ "$ROOT_DIR" != "/" ]; do ROOT_DIR="$(dirname "$ROOT_DIR")"; done
+              [ -f "$ROOT_DIR/pnpm-workspace.yaml" ] || { echo "pnpm-workspace.yaml not found"; exit 1; }
+              rm -rf "$ROOT_DIR/apps/mobile" "$ROOT_DIR/apps/api" "$ROOT_DIR/packages/database"
+              printf 'node-linker=hoisted\nstrict-peer-dependencies=false\n' > "$ROOT_DIR/.npmrc"
+              (cd "$ROOT_DIR" && pnpm install --no-frozen-lockfile)
+        build:
+          commands:
+            # @sctf/shared-types only exports TypeScript types and its "build" script is `tsc --noEmit`,
+            # so it produces no artifact; build it anyway so a type error fails the deployment early.
+            - |
+              ROOT_DIR="$(pwd)"
+              while [ ! -f "$ROOT_DIR/pnpm-workspace.yaml" ] && [ "$ROOT_DIR" != "/" ]; do ROOT_DIR="$(dirname "$ROOT_DIR")"; done
+              (cd "$ROOT_DIR" && pnpm --filter @sctf/shared-types run build)
+            # Amplify does not expose console variables to the Next.js server runtime; write them to .env.production.
+            # They stay server-side (only NEXT_PUBLIC_* values are bundled into browser code).
+            - env | grep -E '^(SCTF_API_URL|MANAGEMENT_API_KEY|ALLOW_TEMP_MANAGEMENT_AUTH|NEXT_PUBLIC_MAPBOX_TOKEN)=' >> .env.production || true
+            - pnpm run build
+      artifacts:
+        baseDirectory: .next
+        files:
+          - '**/*'
+      cache:
+        paths:
+          - .next/cache/**/*

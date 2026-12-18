@@ -1,4 +1,27 @@
 import 'server-only';
+import type {
+  Alert,
+  Driver,
+  ExpenseCategory,
+  FinancialSummary,
+  LatestTelemetry,
+  MaintenancePlan,
+  Readiness,
+  Trip,
+  Vehicle,
+} from '@sctf/shared-types';
+
+export type {
+  Alert,
+  Driver,
+  ExpenseCategory,
+  FinancialSummary,
+  LatestTelemetry,
+  MaintenancePlan,
+  Readiness,
+  Trip,
+  Vehicle,
+};
 
 export class ApiError extends Error {
   constructor(public readonly status: number, message: string, public readonly correlationId?: string) { super(message); }
@@ -9,15 +32,6 @@ export function toApiError(cause: unknown, fallback = 'No fue posible completar 
   if (cause instanceof Error) return new ApiError(500, cause.message);
   return new ApiError(500, fallback);
 }
-export interface Vehicle { id: string; placa: string; marca: string; modelo: string; tipo: string; anio: number | null; odometroActualKm: number; estado: 'DISPONIBLE' | 'EN_RUTA' | 'EN_MANTENIMIENTO' | 'FUERA_SERVICIO' }
-export interface Driver { id: string; nombre: string; identificacion: string; licencia: string; vencimientoLicencia: string; activo: boolean }
-export interface Trip { id: string; vehiculoId: string; conductorId: string; origen: string; destino: string; estado: 'PROGRAMADO' | 'EN_CURSO' | 'FINALIZADO' | 'CANCELADO'; kmInicial: number | null; kmFinal?: number | null; fechaInicio: string | null; vehiculo?: Pick<Vehicle, 'id' | 'placa' | 'marca' | 'modelo'>; conductor?: Pick<Driver, 'id' | 'nombre' | 'identificacion'> }
-export interface MaintenancePlan { id: string; vehiculoId: string; nombreTarea: string; intervaloKm?: number; intervaloDias?: number; activo: boolean; vehiculo?: Pick<Vehicle, 'id' | 'placa'> }
-export interface Alert { id: string; tipo: string; entidadTipo: string; entidadId: string; estado: string; generadaEn: string }
-export interface ExpenseCategory { id: string; nombre: string; tipo: string }
-export interface FinancialSummary { viajeId: string; totalGastos: number; totalIngresos: number; margenNeto: number; margenPct: number }
-export interface LatestTelemetry { vehiculoId: string; dispositivoId: string; lat: number; lng: number; precisionM: number; tDispositivo: string; tRecepcion: string; freshness: 'CURRENT' | 'STALE' | 'OFFLINE'; velocidadKmh?: number; nivelBateria?: number }
-export interface Readiness { status: 'ok'; database: 'connected'; migrations: 'current'; migrationIssues: string[]; expectedMigrations: number; appliedMigrations: number; redis: 'not_configured'; timestamp: string; uptime: number }
 
 function configuration() {
   const apiUrl = process.env.SCTF_API_URL;

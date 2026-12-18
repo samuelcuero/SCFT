@@ -2,13 +2,14 @@
   "name": "@sctf/database",
   "version": "1.0.0",
   "private": true,
-  "main": "./src/index.ts",
+  "main": "./dist/index.js",
   "types": "./src/index.ts",
   "prisma": {
     "seed": "tsx prisma/seed.ts"
   },
   "scripts": {
-    "build": "tsc --noEmit",
+    "build": "tsc -p tsconfig.build.json",
+    "dev": "tsc -p tsconfig.build.json --watch --preserveWatchOutput",
     "db:generate": "prisma generate",
     "db:push": "prisma db push",
     "infra:up": "docker compose -f ../../infrastructure/docker/docker-compose.yml up -d --wait",

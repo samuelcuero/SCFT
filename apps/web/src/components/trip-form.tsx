@@ -4,7 +4,6 @@ import { ActionForm } from './form-action';
 import { createTrip, type ActionResult } from '@/app/actions';
 import { SubmitButton } from './submit-button';
 import type { Vehicle, Driver } from '@/lib/api';
-import { revalidatePath } from 'next/cache';
 
 interface Props {
   vehicles: Vehicle[];
@@ -21,7 +20,6 @@ export function CreateTripForm({ vehicles, drivers }: Props) {
       action={createTrip}
       initialState={initialState}
       successMessage="Viaje programado correctamente"
-      onSuccess={() => revalidatePath('/trips')}
     >
       {({ execute, isPending, state }) => (
         <>

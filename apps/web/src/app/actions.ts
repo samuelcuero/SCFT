@@ -1,7 +1,8 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { ApiError, apiRequest } from '@/lib/api';
+import { redirect } from 'next/navigation';
+import { ApiError, apiRequest, toApiError } from '@/lib/api';
 
 const text = (data: FormData, name: string) => String(data.get(name) ?? '').trim();
 const number = (data: FormData, name: string) => Number(data.get(name));
@@ -12,19 +13,47 @@ export interface ActionResult {
   redirect?: string;
 }
 
-async function handleAction(request: () => Promise<unknown>): Promise<ActionResult> {
+async function runAction(
+  request: () => Promise<unknown>,
+  paths: string[],
+  successMessage = 'Operación completada',
+): Promise<ActionResult> {
   try {
     await request();
     revalidatePath('/');
-    return { success: true, message: 'Operación completada' };
+    for (const path of paths) revalidatePath(path);
+    return { success: true, message: successMessage };
   } catch (error) {
-    const message = error instanceof ApiError ? error.message : 'No fue posible completar la operación';
+    const message = error instanceof ApiError ? error.message : toApiError(error, 'No fue posible completar la operación').message;
     return { success: false, message };
   }
 }
 
-export async function createVehicle(_prev: ActionResult, data: FormData): Promise<ActionResult> {
-  const result = await handleAction(() => apiRequest('/vehicles', {
+async function redirectFormAction(
+  destinationPath: string,
+  request: () => Promise<unknown>,
+  successMessage = 'Operación completada',
+): Promise<void> {
+  const [pathname, existingQuery = ''] = destinationPath.split('?');
+  const result = await runAction(request, [pathname], successMessage);
+  const params = new URLSearchParams(existingQuery);
+  if (result.success) {
+    params.set('success', result.message);
+  } else {
+    params.set('error', result.message);
+  }
+  redirect(`${pathname}?${params}`);
+}
+
+function isFormData(value: unknown): value is FormData {
+  return typeof FormData !== 'undefined' && value instanceof FormData;
+}
+
+export async function createVehicle(data: FormData): Promise<void>;
+export async function createVehicle(prev: ActionResult, data: FormData): Promise<ActionResult>;
+export async function createVehicle(first: FormData | ActionResult, second?: FormData): Promise<void | ActionResult> {
+  const data = isFormData(first) ? first : second!;
+  const request = () => apiRequest('/vehicles', {
     method: 'POST',
     body: JSON.stringify({
       placa: text(data, 'placa').toUpperCase(),
@@ -34,13 +63,17 @@ export async function createVehicle(_prev: ActionResult, data: FormData): Promis
       anio: number(data, 'anio'),
       odometroInicialKm: number(data, 'odometroInicialKm'),
     }),
-  }));
-  if (result.success) revalidatePath('/vehicles');
-  return result;
+  });
+  return isFormData(first)
+    ? redirectFormAction('/vehicles', request)
+    : runAction(request, ['/vehicles']);
 }
 
-export async function createDriver(_prev: ActionResult, data: FormData): Promise<ActionResult> {
-  const result = await handleAction(() => apiRequest('/drivers', {
+export async function createDriver(data: FormData): Promise<void>;
+export async function createDriver(prev: ActionResult, data: FormData): Promise<ActionResult>;
+export async function createDriver(first: FormData | ActionResult, second?: FormData): Promise<void | ActionResult> {
+  const data = isFormData(first) ? first : second!;
+  const request = () => apiRequest('/drivers', {
     method: 'POST',
     body: JSON.stringify({
       nombre: text(data, 'nombre'),
@@ -48,13 +81,17 @@ export async function createDriver(_prev: ActionResult, data: FormData): Promise
       licencia: text(data, 'licencia'),
       vencimientoLicencia: text(data, 'vencimientoLicencia'),
     }),
-  }));
-  if (result.success) revalidatePath('/drivers');
-  return result;
+  });
+  return isFormData(first)
+    ? redirectFormAction('/drivers', request)
+    : runAction(request, ['/drivers']);
 }
 
-export async function createTrip(_prev: ActionResult, data: FormData): Promise<ActionResult> {
-  const result = await handleAction(() => apiRequest('/trips', {
+export async function createTrip(data: FormData): Promise<void>;
+export async function createTrip(prev: ActionResult, data: FormData): Promise<ActionResult>;
+export async function createTrip(first: FormData | ActionResult, second?: FormData): Promise<void | ActionResult> {
+  const data = isFormData(first) ? first : second!;
+  const request = () => apiRequest('/trips', {
     method: 'POST',
     body: JSON.stringify({
       vehiculoId: text(data, 'vehiculoId'),
@@ -64,50 +101,54 @@ export async function createTrip(_prev: ActionResult, data: FormData): Promise<A
       kmInicial: number(data, 'kmInicial'),
       fleteBruto: number(data, 'fleteBruto'),
     }),
-  }));
-  if (result.success) revalidatePath('/trips');
-  return result;
+  });
+  return isFormData(first)
+    ? redirectFormAction('/trips', request)
+    : runAction(request, ['/trips']);
 }
 
-export async function startTrip(_prev: ActionResult, data: FormData): Promise<ActionResult> {
-  const id = text(data, 'tripId');
-  const result = await handleAction(() => apiRequest(`/trips/${id}/start`, { method: 'PATCH' }));
-  if (result.success) {
-    revalidatePath('/trips');
-    revalidatePath('/');
-    result.message = `Viaje ${id} iniciado`;
-  }
-  return result;
+export async function startTrip(prev: ActionResult, data: FormData): Promise<ActionResult>;
+export async function startTrip(id: string, data?: FormData): Promise<void>;
+export async function startTrip(first: string | ActionResult, second?: FormData): Promise<void | ActionResult> {
+  const id = typeof first === 'string' ? first : text(second!, 'tripId');
+  const request = () => apiRequest(`/trips/${id}/start`, { method: 'PATCH' });
+  const message = `Viaje ${id} iniciado`;
+  return typeof first === 'string'
+    ? redirectFormAction('/trips', request, message)
+    : runAction(request, ['/trips'], message);
 }
 
-export async function cancelTrip(_prev: ActionResult, data: FormData): Promise<ActionResult> {
-  const id = text(data, 'tripId');
-  const result = await handleAction(() => apiRequest(`/trips/${id}/cancel`, { method: 'PATCH' }));
-  if (result.success) {
-    revalidatePath('/trips');
-    revalidatePath('/');
-    result.message = `Viaje ${id} cancelado`;
-  }
-  return result;
+export async function cancelTrip(prev: ActionResult, data: FormData): Promise<ActionResult>;
+export async function cancelTrip(id: string, data?: FormData): Promise<void>;
+export async function cancelTrip(first: string | ActionResult, second?: FormData): Promise<void | ActionResult> {
+  const id = typeof first === 'string' ? first : text(second!, 'tripId');
+  const request = () => apiRequest(`/trips/${id}/cancel`, { method: 'PATCH' });
+  const message = `Viaje ${id} cancelado`;
+  return typeof first === 'string'
+    ? redirectFormAction('/trips', request, message)
+    : runAction(request, ['/trips'], message);
 }
 
-export async function finishTrip(_prev: ActionResult, data: FormData): Promise<ActionResult> {
-  const id = text(data, 'tripId');
-  const kmFinal = number(data, 'kmFinal');
-  const result = await handleAction(() => apiRequest(`/trips/${id}/finish`, {
+export async function finishTrip(prev: ActionResult, data: FormData): Promise<ActionResult>;
+export async function finishTrip(id: string, data: FormData): Promise<void>;
+export async function finishTrip(first: string | ActionResult, second: FormData): Promise<void | ActionResult> {
+  const id = typeof first === 'string' ? first : text(second, 'tripId');
+  const kmFinal = number(second, 'kmFinal');
+  const request = () => apiRequest(`/trips/${id}/finish`, {
     method: 'PATCH',
     body: JSON.stringify({ kmFinal }),
-  }));
-  if (result.success) {
-    revalidatePath('/trips');
-    revalidatePath('/');
-    result.message = `Viaje ${id} finalizado`;
-  }
-  return result;
+  });
+  const message = `Viaje ${id} finalizado`;
+  return typeof first === 'string'
+    ? redirectFormAction('/trips', request, message)
+    : runAction(request, ['/trips'], message);
 }
 
-export async function createMaintenancePlan(_prev: ActionResult, data: FormData): Promise<ActionResult> {
-  const result = await handleAction(() => apiRequest('/maintenance/plans', {
+export async function createMaintenancePlan(data: FormData): Promise<void>;
+export async function createMaintenancePlan(prev: ActionResult, data: FormData): Promise<ActionResult>;
+export async function createMaintenancePlan(first: FormData | ActionResult, second?: FormData): Promise<void | ActionResult> {
+  const data = isFormData(first) ? first : second!;
+  const request = () => apiRequest('/maintenance/plans', {
     method: 'POST',
     body: JSON.stringify({
       vehiculoId: text(data, 'vehiculoId'),
@@ -116,47 +157,59 @@ export async function createMaintenancePlan(_prev: ActionResult, data: FormData)
       intervaloDias: number(data, 'intervaloDias') || undefined,
       umbralAlertaPct: 80,
     }),
-  }));
-  if (result.success) revalidatePath('/maintenance');
-  return result;
+  });
+  return isFormData(first)
+    ? redirectFormAction('/maintenance', request)
+    : runAction(request, ['/maintenance']);
 }
 
-export async function attendAlert(_prev: ActionResult, data: FormData): Promise<ActionResult> {
-  const id = text(data, 'alertId');
-  const result = await handleAction(() => apiRequest(`/maintenance/alerts/${id}/attend`, { method: 'POST' }));
-  if (result.success) {
-    revalidatePath('/maintenance');
-    result.message = `Alerta atendida`;
-  }
-  return result;
+export async function attendAlert(prev: ActionResult, data: FormData): Promise<ActionResult>;
+export async function attendAlert(id: string, data?: FormData): Promise<void>;
+export async function attendAlert(first: string | ActionResult, second?: FormData): Promise<void | ActionResult> {
+  const id = typeof first === 'string' ? first : text(second!, 'alertId');
+  const request = () => apiRequest(`/maintenance/alerts/${id}/attend`, { method: 'POST' });
+  const message = 'Alerta atendida';
+  return typeof first === 'string'
+    ? redirectFormAction('/maintenance', request, message)
+    : runAction(request, ['/maintenance'], message);
 }
 
-export async function createExpense(_prev: ActionResult, data: FormData): Promise<ActionResult> {
-  const result = await handleAction(() => apiRequest('/finance/expenses', {
+export async function createExpense(data: FormData): Promise<void>;
+export async function createExpense(prev: ActionResult, data: FormData): Promise<ActionResult>;
+export async function createExpense(first: FormData | ActionResult, second?: FormData): Promise<void | ActionResult> {
+  const data = isFormData(first) ? first : second!;
+  const viajeId = text(data, 'viajeId');
+  const request = () => apiRequest('/finance/expenses', {
     method: 'POST',
     body: JSON.stringify({
-      viajeId: text(data, 'viajeId'),
+      viajeId,
       categoriaId: text(data, 'categoriaId'),
       valor: number(data, 'valor'),
       fechaGasto: text(data, 'fechaGasto'),
       descripcion: text(data, 'descripcion') || undefined,
     }),
-  }));
-  if (result.success) revalidatePath('/finance');
-  return result;
+  });
+  return isFormData(first)
+    ? redirectFormAction(viajeId ? `/finance?tripId=${viajeId}` : '/finance', request)
+    : runAction(request, ['/finance']);
 }
 
-export async function createIncome(_prev: ActionResult, data: FormData): Promise<ActionResult> {
-  const result = await handleAction(() => apiRequest('/finance/incomes', {
+export async function createIncome(data: FormData): Promise<void>;
+export async function createIncome(prev: ActionResult, data: FormData): Promise<ActionResult>;
+export async function createIncome(first: FormData | ActionResult, second?: FormData): Promise<void | ActionResult> {
+  const data = isFormData(first) ? first : second!;
+  const viajeId = text(data, 'viajeId');
+  const request = () => apiRequest('/finance/incomes', {
     method: 'POST',
     body: JSON.stringify({
-      viajeId: text(data, 'viajeId'),
+      viajeId,
       concepto: text(data, 'concepto'),
       valor: number(data, 'valor'),
     }),
-  }));
-  if (result.success) revalidatePath('/finance');
-  return result;
+  });
+  return isFormData(first)
+    ? redirectFormAction(viajeId ? `/finance?tripId=${viajeId}` : '/finance', request)
+    : runAction(request, ['/finance']);
 }
 
 export interface DeviceProvisionState {
@@ -180,28 +233,30 @@ export async function provisionDevice(_prev: DeviceProvisionState, data: FormDat
   }
 }
 
-export async function closeTripFinancially(_prev: ActionResult, data: FormData): Promise<ActionResult> {
-  const id = text(data, 'tripId');
-  const result = await handleAction(() => apiRequest(`/finance/trips/${id}/close`, {
+export async function closeTripFinancially(prev: ActionResult, data: FormData): Promise<ActionResult>;
+export async function closeTripFinancially(id: string, data: FormData): Promise<void>;
+export async function closeTripFinancially(first: string | ActionResult, second: FormData): Promise<void | ActionResult> {
+  const id = typeof first === 'string' ? first : text(second, 'tripId');
+  const request = () => apiRequest(`/finance/trips/${id}/close`, {
     method: 'POST',
-    body: JSON.stringify({ observaciones: text(data, 'observaciones') || undefined }),
-  }));
-  if (result.success) {
-    revalidatePath('/finance');
-    result.message = `Viaje ${id} cerrado financieramente`;
-  }
-  return result;
+    body: JSON.stringify({ observaciones: text(second, 'observaciones') || undefined }),
+  });
+  const message = `Viaje ${id} cerrado financieramente`;
+  return typeof first === 'string'
+    ? redirectFormAction(`/finance?tripId=${id}`, request, message)
+    : runAction(request, ['/finance'], message);
 }
 
-export async function reopenTripFinancially(_prev: ActionResult, data: FormData): Promise<ActionResult> {
-  const id = text(data, 'tripId');
-  const result = await handleAction(() => apiRequest(`/finance/trips/${id}/reopen`, {
+export async function reopenTripFinancially(prev: ActionResult, data: FormData): Promise<ActionResult>;
+export async function reopenTripFinancially(id: string, data: FormData): Promise<void>;
+export async function reopenTripFinancially(first: string | ActionResult, second: FormData): Promise<void | ActionResult> {
+  const id = typeof first === 'string' ? first : text(second, 'tripId');
+  const request = () => apiRequest(`/finance/trips/${id}/reopen`, {
     method: 'POST',
-    body: JSON.stringify({ motivo: text(data, 'motivo') }),
-  }));
-  if (result.success) {
-    revalidatePath('/finance');
-    result.message = `Viaje ${id} reabierto`;
-  }
-  return result;
+    body: JSON.stringify({ motivo: text(second, 'motivo') }),
+  });
+  const message = `Viaje ${id} reabierto`;
+  return typeof first === 'string'
+    ? redirectFormAction(`/finance?tripId=${id}`, request, message)
+    : runAction(request, ['/finance'], message);
 }

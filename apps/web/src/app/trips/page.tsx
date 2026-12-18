@@ -16,13 +16,18 @@ const tripFilters = [
   { label: 'Cancelados', href: '/trips?estado=CANCELADO' },
 ];
 
-export default async function TripsPage({ searchParams }: { searchParams: Promise<{ estado?: string }> }) {
+export default async function TripsPage({ searchParams }: { searchParams: Promise<{ estado?: string; success?: string; error?: string }> }) {
   const query = await searchParams;
-  const [tripsResult, vehiclesResult, driversResult] = await Promise.allSettled([fetchTrips(query.estado), fetchVehicles(), fetchDrivers()]);
-  const trips = tripsResult.status === 'fulfilled' ? tripsResult.value : null;
+  const [tripsResult, vehiclesResult, driversResult] = await Promise.allSettled([fetchTrips(), fetchVehicles(), fetchDrivers()]);
+  const allTrips = tripsResult.status === 'fulfilled' ? tripsResult.value : null;
+  const trips = allTrips?.filter((trip) => !query.estado || trip.estado === query.estado) ?? null;
   const vehicles = vehiclesResult.status === 'fulfilled' ? vehiclesResult.value : null;
   const drivers = driversResult.status === 'fulfilled' ? driversResult.value : null;
-  const formReady = vehicles !== null && drivers !== null && vehicles.length > 0 && drivers.length > 0;
+  const activeVehicleIds = new Set((allTrips ?? []).filter((trip) => ['PROGRAMADO', 'EN_CURSO'].includes(trip.estado)).map((trip) => trip.vehiculoId));
+  const activeDriverIds = new Set((allTrips ?? []).filter((trip) => ['PROGRAMADO', 'EN_CURSO'].includes(trip.estado)).map((trip) => trip.conductorId));
+  const availableVehicles = vehicles?.filter((vehicle) => vehicle.estado === 'DISPONIBLE' && !activeVehicleIds.has(vehicle.id)) ?? [];
+  const availableDrivers = drivers?.filter((driver) => driver.activo && !activeDriverIds.has(driver.id)) ?? [];
+  const formReady = vehicles !== null && drivers !== null && availableVehicles.length > 0 && availableDrivers.length > 0;
   const selectedTrip = trips?.find((trip) => trip.estado === 'EN_CURSO') ?? trips?.[0];
 
   return <>
@@ -58,11 +63,11 @@ export default async function TripsPage({ searchParams }: { searchParams: Promis
         </Panel>
         <form id="programar-viaje" action={createTrip} className="panel p-4">
           <div className="mb-4 flex items-center justify-between"><h2 className="panel-title">Programar viaje</h2><Plus size={16} className="text-blue-600" /></div>
-          <div className="grid gap-3"><label className="form-field">Vehículo<select required disabled={vehicles === null} name="vehiculoId"><option value="">Seleccione vehículo</option>{vehicles?.map((vehicle) => <option key={vehicle.id} value={vehicle.id}>{vehicle.placa} · {vehicle.marca}</option>)}</select></label>
-            <label className="form-field">Conductor<select required disabled={drivers === null} name="conductorId"><option value="">Seleccione conductor</option>{drivers?.map((driver) => <option key={driver.id} value={driver.id}>{driver.nombre}</option>)}</select></label>
+          <div className="grid gap-3"><label className="form-field">Vehículo<select required disabled={!availableVehicles.length} name="vehiculoId"><option value="">Seleccione vehículo disponible</option>{availableVehicles.map((vehicle) => <option key={vehicle.id} value={vehicle.id}>{vehicle.placa} · {vehicle.marca}</option>)}</select></label>
+            <label className="form-field">Conductor<select required disabled={!availableDrivers.length} name="conductorId"><option value="">Seleccione conductor disponible</option>{availableDrivers.map((driver) => <option key={driver.id} value={driver.id}>{driver.nombre}</option>)}</select></label>
             {[['origen','Origen','text'],['destino','Destino','text'],['kmInicial','Km inicial','number'],['fleteBruto','Flete bruto','number']].map(([name,label,type]) => <label className="form-field" key={name}>{label}<input required name={name} type={type} step={type === 'number' ? '0.1' : undefined} min={type === 'number' ? '0' : undefined} /></label>)}
           </div>
-          {!formReady && vehicles !== null && drivers !== null ? <p className="mt-3 text-xs text-amber-800">Registre un vehículo y un conductor antes de programar.</p> : null}
+          {!formReady && vehicles !== null && drivers !== null ? <p className="mt-3 text-xs text-amber-800">Se requiere un vehículo disponible y un conductor activo sin viaje asignado.</p> : null}
           <SubmitButton disabled={!formReady} pendingText="Programando…" className="primary-button mt-4 w-full disabled:cursor-not-allowed disabled:opacity-50">Programar viaje</SubmitButton>
         </form>
       </div>

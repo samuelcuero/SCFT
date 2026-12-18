@@ -1,19 +1,12 @@
-import { Activity, AlertTriangle, ArrowUpRight, CheckCircle2, Gauge, Route, Truck } from 'lucide-react';
+import { Activity, AlertTriangle, ArrowUpRight, CheckCircle2, MapPin, Route, Truck } from 'lucide-react';
 import Link from 'next/link';
 import { fetchAlerts, fetchReadiness, fetchTrips, fetchVehicles, toApiError } from '@/lib/api';
 import { PageHeader } from '@/components/page-header';
-import { StatusPill } from '@/components/ui';
+import { EmptyState, StatusPill } from '@/components/ui';
 import { ApiErrorPanel } from '@/components/api-error-panel';
-import { DemoMap, KpiCard, Panel } from '@/components/design-system';
+import { KpiCard, Panel } from '@/components/design-system';
 
 export const dynamic = 'force-dynamic';
-
-const sampleAlerts = [
-  { id: 'SC-01', code: 'SCTF-992', type: 'Exceso de velocidad detectado en corredor principal', place: 'Autopista Medellín–Bogotá · Km 14', tone: 'bad' as const, time: 'Hace 2 min' },
-  { id: 'SC-02', code: 'SCTF-647', type: 'Temperatura del motor fuera del rango óptimo', place: 'Vía Puerto Salgar, Cundinamarca', tone: 'warn' as const, time: 'Hace 12 min' },
-  { id: 'SC-03', code: 'SCTF-110', type: 'Desvío de ruta autorizada sin reporte previo', place: 'Corredor industrial Yumbo–Cali', tone: 'bad' as const, time: 'Hace 24 min' },
-  { id: 'SC-04', code: 'SCTF-054', type: 'Frenada brusca detectada por sensor telemétrico', place: 'Troncal del Caribe, Gaira', tone: 'warn' as const, time: 'Hace 45 min' },
-];
 
 export default async function Home() {
   const [health, vehiclesResult, tripsResult, alertsResult] = await Promise.allSettled([fetchReadiness(), fetchVehicles(), fetchTrips(), fetchAlerts()]);
@@ -26,8 +19,6 @@ export default async function Home() {
   const pendingAlerts = alerts?.filter((alert) => alert.estado === 'PENDIENTE') ?? [];
   const available = vehicles?.filter((vehicle) => vehicle.estado === 'DISPONIBLE').length ?? 0;
   const availability = vehicles?.length ? Math.round((available / vehicles.length) * 100) : null;
-  const markerLabels = vehicles?.slice(0, 5).map((vehicle) => vehicle.placa);
-  const showSample = alerts?.length === 0;
 
   return <>
     <PageHeader eyebrow="Operación en tiempo real" title="Torre de control" description="Supervise la flota, los viajes y las alertas operativas desde un solo lugar." actions={<StatusPill tone={health.status === 'fulfilled' ? 'good' : 'bad'}>{health.status === 'fulfilled' ? 'API conectada' : 'API no disponible'}</StatusPill>} />
@@ -43,20 +34,16 @@ export default async function Home() {
       <KpiCard label="Viajes en curso" value={trips ? activeTrips.length : '—'} icon={Route} note={trips ? `${trips.length} viajes en sistema` : 'Sin datos de viajes'} />
     </section>
 
-    <section className="grid gap-5 xl:grid-cols-[minmax(0,1.75fr)_minmax(330px,.8fr)]">
-      <Panel title="Cobertura operativa — Colombia" icon={Gauge} action={<div className="flex items-center gap-2"><StatusPill tone="good">Disponible {available}</StatusPill><StatusPill tone="info">En ruta {activeTrips.length}</StatusPill></div>}>
-        <DemoMap markers={markerLabels?.length ? markerLabels : undefined} />
+    <section className="grid gap-5 xl:grid-cols-2">
+      <Panel title="Seguimiento GPS" icon={MapPin} action={<StatusPill tone="info">Ficha por vehículo</StatusPill>}>
+        <div className="p-5"><p className="text-sm text-slate-600">La ubicación GPS y su última actualización se consultan en la ficha técnica de cada vehículo.</p><Link className="panel-link mt-4" href="/vehicles">Abrir flota <ArrowUpRight size={14} /></Link></div>
       </Panel>
-      <Panel title="Centro de alertas" icon={AlertTriangle} action={<StatusPill tone={showSample ? 'neutral' : pendingAlerts.length ? 'bad' : 'good'}>{showSample ? 'Muestra' : alerts ? `${pendingAlerts.length} activas` : '—'}</StatusPill>}>
+      <Panel title="Centro de alertas" icon={AlertTriangle} action={<StatusPill tone={alerts ? pendingAlerts.length ? 'bad' : 'good' : 'neutral'}>{alerts ? `${pendingAlerts.length} activas` : 'Sin conexión'}</StatusPill>}>
         <div className="alert-list">
-          {showSample ? <div className="sample-banner">Vista de muestra · conecte alertas para ver datos actuales</div> : null}
-          {alerts && alerts.length > 0 ? pendingAlerts.slice(0, 5).map((alert) => <article className="alert-row" key={alert.id}>
+          {alerts && pendingAlerts.length > 0 ? pendingAlerts.slice(0, 5).map((alert) => <article className="alert-row" key={alert.id}>
             <div className="alert-meta"><StatusPill tone="warn">Pendiente</StatusPill><code>{alert.entidadTipo} · {alert.entidadId}</code><time>{new Date(alert.generadaEn).toLocaleDateString('es-CO')}</time></div>
             <p>{alert.tipo}</p><small><Activity size={12} /> Alerta operativa registrada</small>
-          </article>) : showSample ? sampleAlerts.map((alert) => <article className="alert-row" key={alert.id}>
-            <div className="alert-meta"><StatusPill tone={alert.tone}>{alert.tone === 'bad' ? 'Crítica' : 'Alerta'}</StatusPill><code>{alert.code}</code><time>{alert.time}</time></div>
-            <p>{alert.type}</p><small><span className="pin-dot" />{alert.place}</small>
-          </article>) : <div className="empty-state m-4">No hay alertas pendientes.</div>}
+          </article>) : alerts ? <EmptyState>No hay alertas pendientes.</EmptyState> : <EmptyState>No fue posible cargar las alertas.</EmptyState>}
         </div>
         <Link className="panel-link" href="/maintenance">Ver centro de mantenimiento <ArrowUpRight size={14} /></Link>
       </Panel>

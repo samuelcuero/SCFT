@@ -44,6 +44,10 @@ La comunicación hacia la base de datos debe usar TLS y lista de IP permitidas o
 
 Consulte la [comparativa con fuentes y costo indicativo](comparativa-proveedores.md) antes de crear cuentas o recursos.
 
+## Entorno de pruebas en AWS
+
+Existe un entorno de **pruebas funcionales** (no producción) en AWS `us-east-2`: web en AWS Amplify (rama `deploy/aws-test`, protegida con Basic Auth) y API + TimescaleDB en una instancia EC2 con Docker Compose. Ver el [runbook](aws-amplify-pruebas.md) y [ADR-013](../04-arquitectura/05-decisiones/ADR-013-entorno-pruebas-aws.md). No modifica la recomendación ni las puertas de lanzamiento de ADR-012.
+
 ## Entornos y promoción
 
 | Entorno | Uso | Datos y acceso | Política de publicación |

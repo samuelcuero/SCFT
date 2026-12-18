@@ -1,0 +1,34 @@
+FROM node:22-bookworm-slim AS workspace
+
+ENV CI=1
+WORKDIR /workspace
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates openssl \
+    && rm -rf /var/lib/apt/lists/* \
+    && corepack enable \
+    && corepack prepare pnpm@9.0.0 --activate
+
+COPY . .
+RUN pnpm install --frozen-lockfile
+
+FROM workspace AS api
+RUN DATABASE_URL=postgresql://postgres:build@localhost:5432/sctf?schema=public \
+    pnpm --filter @sctf/database db:generate \
+    && DATABASE_URL=postgresql://postgres:build@localhost:5432/sctf?schema=public \
+    pnpm exec turbo run build --filter=@sctf/api...
+
+EXPOSE 4001
+CMD ["sh", "-c", "pnpm --filter @sctf/database db:migrate && pnpm --filter @sctf/database db:seed && exec pnpm --filter @sctf/api start:prod"]
+
+FROM workspace AS web
+ARG NEXT_PUBLIC_MAPBOX_TOKEN=
+RUN NEXT_PUBLIC_MAPBOX_TOKEN="$NEXT_PUBLIC_MAPBOX_TOKEN" \
+    DATABASE_URL=postgresql://postgres:build@localhost:5432/sctf?schema=public \
+    SCTF_API_URL=http://api:4001/api/v1 \
+    MANAGEMENT_API_KEY=build-only-placeholder-key \
+    ALLOW_TEMP_MANAGEMENT_AUTH=true \
+    pnpm exec turbo run build --filter=@sctf/web...
+
+EXPOSE 3000
+CMD ["pnpm", "--filter", "@sctf/web", "start", "--hostname", "0.0.0.0"]

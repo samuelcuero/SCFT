@@ -3,7 +3,6 @@
 import { ActionForm } from './form-action';
 import { createDriver, type ActionResult } from '@/app/actions';
 import { SubmitButton } from './submit-button';
-import { revalidatePath } from 'next/cache';
 
 const initialState: ActionResult = { success: false, message: '' };
 
@@ -13,7 +12,6 @@ export function CreateDriverForm() {
       action={createDriver}
       initialState={initialState}
       successMessage="Conductor registrado correctamente"
-      onSuccess={() => revalidatePath('/drivers')}
     >
       {({ execute, isPending, state }) => (
         <>

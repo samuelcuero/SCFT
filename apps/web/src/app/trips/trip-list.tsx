@@ -38,19 +38,13 @@ const tripStateIcons: Record<string, React.ReactNode> = {
 };
 
 function StartTripForm({ tripId }: { tripId: string }) {
-  const { execute, isPending, state } = useFormAction({
-    action: startTrip,
-    initialState: { success: false, message: '' },
-    successMessage: 'Viaje iniciado',
-  });
-
   return (
     <ActionForm
       action={startTrip}
       initialState={{ success: false, message: '' }}
       successMessage="Viaje iniciado"
     >
-      {({ execute: _, isPending: _, state }) => (
+      {({ execute, isPending }) => (
         <form onSubmit={(e) => { e.preventDefault(); execute(new FormData(e.currentTarget)); }}>
           <input type="hidden" name="tripId" value={tripId} />
           <SubmitButton

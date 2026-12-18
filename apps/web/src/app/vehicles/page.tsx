@@ -25,23 +25,27 @@ function vehicleTone(state: string) {
   return 'warn' as const;
 }
 
-export default async function VehiclesPage({ searchParams }: { searchParams: Promise<{ success?: string; error?: string }> }) {
+export default async function VehiclesPage({ searchParams }: { searchParams: Promise<{ success?: string; error?: string; estado?: string }> }) {
   const notice = await searchParams;
   let vehicles = null;
   let error: ApiError | null = null;
   try { vehicles = await fetchVehicles(); } catch (cause) { error = toApiError(cause); }
   const available = vehicles?.filter((vehicle) => vehicle.estado === 'DISPONIBLE').length ?? 0;
+  const onRoute = vehicles?.filter((vehicle) => vehicle.estado === 'EN_RUTA').length ?? 0;
+  const inMaintenance = vehicles?.filter((vehicle) => vehicle.estado === 'EN_MANTENIMIENTO').length ?? 0;
+  const visibleVehicles = vehicles?.filter((vehicle) => !notice.estado || vehicle.estado === notice.estado) ?? null;
   return <>
     <PageHeader eyebrow="Directorio técnico" title="Gestión de flota" description="Vehículos registrados, estado operativo y acceso a telemetría." actions={<a href="#nuevo-vehiculo" className="primary-button"><Plus size={15} /> Registrar vehículo</a>} />
     <Notice {...notice} />
     {error ? <ApiErrorPanel error={error} /> : null}
     <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--line)] pb-4">
-      <div className="filter-tabs"><span className="filter-tab is-selected">Todos{vehicles ? ` (${vehicles.length})` : ''}</span><span className="filter-tab">Disponibles{vehicles ? ` (${available})` : ''}</span><span className="filter-tab">En ruta{vehicles ? ` (${vehicles.filter((vehicle) => vehicle.estado === 'EN_RUTA').length})` : ''}</span><span className="filter-tab">En taller</span></div>
+      <nav className="filter-tabs" aria-label="Filtrar vehículos"><Link href="/vehicles" aria-current={!notice.estado ? 'page' : undefined} className={`filter-tab${!notice.estado ? ' is-selected' : ''}`}>Todos{vehicles ? ` (${vehicles.length})` : ''}</Link><Link href="/vehicles?estado=DISPONIBLE" aria-current={notice.estado === 'DISPONIBLE' ? 'page' : undefined} className={`filter-tab${notice.estado === 'DISPONIBLE' ? ' is-selected' : ''}`}>Disponibles{vehicles ? ` (${available})` : ''}</Link><Link href="/vehicles?estado=EN_RUTA" aria-current={notice.estado === 'EN_RUTA' ? 'page' : undefined} className={`filter-tab${notice.estado === 'EN_RUTA' ? ' is-selected' : ''}`}>En ruta{vehicles ? ` (${onRoute})` : ''}</Link><Link href="/vehicles?estado=EN_MANTENIMIENTO" aria-current={notice.estado === 'EN_MANTENIMIENTO' ? 'page' : undefined} className={`filter-tab${notice.estado === 'EN_MANTENIMIENTO' ? ' is-selected' : ''}`}>En taller{vehicles ? ` (${inMaintenance})` : ''}</Link></nav>
       <div className="flex items-center gap-2 text-[11px] text-slate-500"><FileCheck2 size={14} /> Estado operativo basado en API</div>
     </div>
     {vehicles?.length === 0 ? <EmptyState>No hay vehículos registrados. Cree el primero con el formulario inferior.</EmptyState> : null}
-    {vehicles?.length ? <section className="vehicle-grid" aria-label="Vehículos">
-      {vehicles.map((vehicle) => <article key={vehicle.id} className="vehicle-card">
+    {visibleVehicles?.length === 0 ? <EmptyState>No hay vehículos con este estado.</EmptyState> : null}
+    {visibleVehicles?.length ? <section className="vehicle-grid" aria-label="Vehículos">
+      {visibleVehicles.map((vehicle) => <article key={vehicle.id} className="vehicle-card">
         <VehicleArtwork state={vehicle.estado} />
         <div className="vehicle-card-content">
           <div className="flex items-center justify-between gap-2"><span className="vehicle-plate">{vehicle.placa}</span><StatusPill tone={vehicleTone(vehicle.estado)}>{vehicle.estado.replaceAll('_', ' ')}</StatusPill></div>
