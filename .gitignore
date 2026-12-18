@@ -5,6 +5,10 @@ dist/
 .turbo/
 .env
 .env.local
+.env.demo
 .DS_Store
 coverage/
 *.tsbuildinfo
+artifacts/demo/
+.env.aws
+apps/web/.env.production

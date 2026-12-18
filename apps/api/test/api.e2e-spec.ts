@@ -68,10 +68,25 @@ describe('SCTF API integration', () => {
     await request(app.getHttpServer()).patch(`/api/v1/trips/${tripId}/start`).set(management).expect(200).expect(({ body }) => expect(body.estado).toBe('EN_CURSO'));
     await request(app.getHttpServer()).patch(`/api/v1/trips/${tripId}/start`).set(management).expect(409);
     await request(app.getHttpServer()).patch(`/api/v1/trips/${tripId}/finish`).set(management).send({ kmFinal: 142.5 }).expect(200).expect(({ body }) => expect(body.estado).toBe('FINALIZADO'));
+    await request(app.getHttpServer()).get(`/api/v1/vehicles/${vehicleId}`).set(management).expect(200).expect(({ body }) => {
+      expect(body.odometroActualKm).toBe(142.5);
+    });
+    const kmSources = await prisma.client.kilometrajeFuente.findMany({ where: { vehiculoId: BigInt(vehicleId), fuente: 'ODOMETRO' } });
+    expect(kmSources).toHaveLength(1);
+    expect(Number(kmSources[0].valorKm)).toBe(142.5);
   });
 
   it('authenticates telemetry by device key and preserves idempotency', async () => {
     const provisioned = await request(app.getHttpServer()).post('/api/v1/devices').set(management).send({ serie: 'INTEGRATION-DEVICE', vehiculoId: vehicleId }).expect(201);
+    await request(app.getHttpServer()).get('/api/v1/vehicles').set(management).expect(200).expect(({ body }) => {
+      const vehicle = body.find((item: { id: string }) => item.id === vehicleId);
+      expect(vehicle?.dispositivo).toBeDefined();
+      expect(vehicle?.dispositivo).not.toHaveProperty('credencialHash');
+    });
+    await request(app.getHttpServer()).get(`/api/v1/vehicles/${vehicleId}`).set(management).expect(200).expect(({ body }) => {
+      expect(body.dispositivo).toBeDefined();
+      expect(body.dispositivo).not.toHaveProperty('credencialHash');
+    });
     const currentDevice = await request(app.getHttpServer()).get('/api/v1/devices/me').set('X-Device-Key', provisioned.body.deviceKey).expect(200).expect(({ body }) => {
       expect(body.vehicle.id).toBe(vehicleId);
       expect(body.telemetry).toMatchObject({ intervalSeconds: 30, accuracy: 'HIGH' });
@@ -137,15 +152,50 @@ describe('SCTF API integration', () => {
     await request(app.getHttpServer()).post('/api/v1/telemetry/osmand').type('form').send({ ...upload, id: rotated.body.deviceKey }).expect(401);
   });
 
-  it('uses the configured local actor and validates finance and maintenance references', async () => {
-    await request(app.getHttpServer()).post('/api/v1/finance/incomes').set(management).send({ viajeId: tripId, concepto: 'Flete', valor: 0.3 }).expect(201).expect(({ body }) => expect(body.creadoPor).toBeDefined());
+  it('uses the configured local actor, applies freight policy, and enforces financial closing lifecycle', async () => {
+    await request(app.getHttpServer()).post('/api/v1/finance/incomes').set(management).send({ viajeId: tripId, concepto: 'Estadía', valor: 0.3 }).expect(201).expect(({ body }) => expect(body.creadoPor).toBeDefined());
     await request(app.getHttpServer()).post('/api/v1/finance/expenses').set(management).send({ viajeId: tripId, categoriaId: categoryId, valor: 0.1, fechaGasto: '2026-01-01' }).expect(201);
     await request(app.getHttpServer()).get(`/api/v1/finance/trips/${tripId}`).set(management).expect(200).expect(({ body }) => {
-      expect(body.totalIngresos).toBe(0.3);
+      expect(body.fleteBruto).toBe(250000);
+      expect(body.totalIngresos).toBe(250000.3);
       expect(body.totalGastos).toBe(0.1);
-      expect(body.margenNeto).toBe(0.2);
+      expect(body.margenNeto).toBe(250000.2);
     });
     await request(app.getHttpServer()).post('/api/v1/finance/expenses').set(management).send({ viajeId: tripId, categoriaId: '999999', valor: 1, fechaGasto: '2026-01-01' }).expect(404);
+
+    // Close trip, verify 409 block on new expenses/incomes, reopen, mutate, and re-close without P2002
+    await request(app.getHttpServer()).post(`/api/v1/finance/trips/${tripId}/close`).set(management).send({ observaciones: 'Cierre inicial' }).expect(201);
+    await request(app.getHttpServer()).post('/api/v1/finance/expenses').set(management).send({ viajeId: tripId, categoriaId: categoryId, valor: 10, fechaGasto: '2026-01-02' }).expect(409);
+    await request(app.getHttpServer()).post('/api/v1/finance/incomes').set(management).send({ viajeId: tripId, concepto: 'Otro', valor: 10 }).expect(409);
+    await request(app.getHttpServer()).post(`/api/v1/finance/trips/${tripId}/reopen`).set(management).send({ motivo: 'Ajuste de peaje' }).expect(201);
+    await request(app.getHttpServer()).post('/api/v1/finance/expenses').set(management).send({ viajeId: tripId, categoriaId: categoryId, valor: 10, fechaGasto: '2026-01-02' }).expect(201);
+    await request(app.getHttpServer()).post(`/api/v1/finance/trips/${tripId}/close`).set(management).send({ observaciones: 'Re-cierre' }).expect(201);
+
+    // Freight Option A: fleteBruto + extras, and no duplicate count when FLETE income equals fleteBruto
+    const freightTrip = await request(app.getHttpServer()).post('/api/v1/trips').set(management).send({
+      vehiculoId: vehicleId,
+      conductorId: driverId,
+      origen: 'Bogotá',
+      destino: 'Medellín',
+      kmInicial: 142.5,
+      fleteBruto: 4_500_000,
+    }).expect(201);
+    await request(app.getHttpServer()).post('/api/v1/finance/incomes').set(management).send({
+      viajeId: freightTrip.body.id,
+      concepto: 'Sobrecargo',
+      valor: 200_000,
+    }).expect(201);
+    await request(app.getHttpServer()).get(`/api/v1/finance/trips/${freightTrip.body.id}`).set(management).expect(200).expect(({ body }) => {
+      expect(body.totalIngresos).toBe(4_700_000);
+    });
+    await request(app.getHttpServer()).post('/api/v1/finance/incomes').set(management).send({
+      viajeId: freightTrip.body.id,
+      concepto: 'FLETE',
+      valor: 4_500_000,
+    }).expect(201);
+    await request(app.getHttpServer()).get(`/api/v1/finance/trips/${freightTrip.body.id}`).set(management).expect(200).expect(({ body }) => {
+      expect(body.totalIngresos).toBe(4_700_000);
+    });
 
     const plan = await request(app.getHttpServer()).post('/api/v1/maintenance/plans').set(management).send({ vehiculoId: vehicleId, nombreTarea: 'Cambio de aceite', intervaloKm: 5000 }).expect(201);
     await request(app.getHttpServer()).post('/api/v1/maintenance/register').set(management).send({ planId: plan.body.id, vehiculoId: '999999', kmAlMomento: 200 }).expect(409);
@@ -153,6 +203,8 @@ describe('SCTF API integration', () => {
   });
 
   it('returns a clear failure when the configured local actor is unavailable', async () => {
+    // The previous test leaves the trip financially closed; reopen it so the actor check is reached.
+    await request(app.getHttpServer()).post(`/api/v1/finance/trips/${tripId}/reopen`).set(management).send({ motivo: 'Preparar prueba de actor' }).expect(201);
     await prisma.client.usuario.update({ where: { email: 'integration@sctf.test' }, data: { activo: false } });
     try {
       await request(app.getHttpServer()).post('/api/v1/finance/incomes').set(management).send({ viajeId: tripId, concepto: 'Debe fallar', valor: 1 }).expect(503);

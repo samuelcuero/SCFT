@@ -31,29 +31,52 @@ export function Map({
   useEffect(() => {
     if (!mapContainer.current) return;
 
-    const token = process.env.NEXT_PUBLIC_MAPBOX_TOKEN;
+    const token = process.env.NEXT_PUBLIC_MAPBOX_TOKEN?.trim();
     if (!token) {
       setConfigurationError('El mapa no está disponible porque falta NEXT_PUBLIC_MAPBOX_TOKEN.');
+      return;
+    }
+    if (!token.startsWith('pk.')) {
+      setConfigurationError('El token NEXT_PUBLIC_MAPBOX_TOKEN no tiene el formato público esperado (pk.*).');
       return;
     }
 
     mapboxgl.accessToken = token;
 
-    map.current = new mapboxgl.Map({
-      container: mapContainer.current,
-      style: 'mapbox://styles/mapbox/streets-v12',
-      center,
-      zoom,
+    let instance: mapboxgl.Map;
+    try {
+      instance = new mapboxgl.Map({
+        container: mapContainer.current,
+        style: 'mapbox://styles/mapbox/streets-v12',
+        center,
+        zoom,
+      });
+    } catch (error) {
+      setConfigurationError(
+        error instanceof Error
+          ? `No fue posible inicializar Mapbox: ${error.message}`
+          : 'No fue posible inicializar Mapbox en este navegador.',
+      );
+      return;
+    }
+
+    map.current = instance;
+
+    instance.on('load', () => {
+      setLoaded(true);
     });
 
-    map.current.on('load', () => {
-      setLoaded(true);
+    instance.on('error', (event) => {
+      const status = (event.error as { status?: number } | undefined)?.status;
+      if (status === 401 || status === 403) {
+        setConfigurationError('Mapbox rechazó el token NEXT_PUBLIC_MAPBOX_TOKEN (401/403).');
+      }
     });
 
     return () => {
       mapMarkers.current.forEach((marker) => marker.remove());
       mapMarkers.current = [];
-      map.current?.remove();
+      instance.remove();
       map.current = null;
     };
   }, []);

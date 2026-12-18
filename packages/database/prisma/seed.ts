@@ -137,6 +137,21 @@ async function main() {
 
   console.log(`Usuario admin creado: ${adminUser.email}`);
 
+  // Categorías de gastos necesarias para registrar movimientos desde una base nueva.
+  for (const category of [
+    { nombre: 'Combustible', tipo: 'VARIABLE' },
+    { nombre: 'Peaje', tipo: 'VARIABLE' },
+    { nombre: 'Alimentación', tipo: 'VARIABLE' },
+    { nombre: 'Seguro', tipo: 'FIJO' },
+    { nombre: 'Impuesto Vehicular', tipo: 'FIJO' },
+  ]) {
+    await prisma.categoriaGasto.upsert({
+      where: { nombre: category.nombre },
+      update: {},
+      create: category,
+    });
+  }
+
   // --- Conductor de prueba ---
   const conductor = await prisma.conductor.upsert({
     where: { identificacion: 'DOC-001' },

@@ -76,6 +76,34 @@ tiendas y comportamiento por fabricante todavía no forman parte de la aceptaci�
 
 ## APK de prueba sin Metro
 
+Para preparar la demo local completa (PostgreSQL/TimescaleDB, API, web y APK
+configurado para un teléfono físico en la misma Wi-Fi), desde la raíz del repo:
+
+```bash
+bash scripts/demo-prepare.sh
+```
+
+El script detecta la IPv4 de la laptop; si hay varias interfaces o se ejecuta
+dentro de una VM, indique la IP que sí puede alcanzar el teléfono:
+
+```bash
+bash scripts/demo-prepare.sh 192.168.1.20
+```
+
+Abre la web en `http://<IP_LAN>:3000`, publica la API en el puerto `4001`, aplica
+migraciones y carga los datos de ejemplo. El APK de release para prueba interna
+queda en `artifacts/demo/SCTF-demo.apk`. Requiere Docker Compose, JDK 17 y Android
+SDK 36 con NDK 27.1.12297006. La base de demo usa un volumen aislado y no publica
+PostgreSQL en la red. Si un firewall bloquea la demo, permita TCP 3000 y 4001 en
+la red privada.
+
+Para la app, ingrese la clave de dispositivo que entrega la web al aprovisionar
+uno. La base vacía también crea el equipo de ejemplo `MOBILE-001`, asociado a
+`ABC-123`, con la clave local `sctf_dev_device_key`. Esa credencial es solo para
+la demo local. Solicite una posición y confirme respuesta HTTP 200/último contacto
+en la app y la ficha del vehículo. El APK usa HTTP en la LAN y firma de depuración;
+no se debe reutilizar fuera de esta demo.
+
 Desde la raíz, configure `apps/mobile/.env` con `SCTF_MOBILE_API_URL` apuntando
 a una API accesible desde el teléfono (incluya `/api/v1`). Configure también
 `PUBLIC_API_URL` del backend con ese origen: la URL de ingesta llega de la API.

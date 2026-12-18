@@ -1,14 +1,19 @@
 'use client';
 
-import { useActionState, useTransition } from 'react';
+import { useActionState, useEffect, useRef, useTransition } from 'react';
 import { useToast } from './toast';
-import { SubmitButton } from './submit-button';
 
-interface FormAction<T = unknown> {
-  (prev: T, data: FormData): Promise<T>;
+export interface FormActionState {
+  success: boolean;
+  message: string;
 }
 
-interface UseFormActionOptions<T> {
+export type FormAction<T extends FormActionState = FormActionState> = (
+  prev: T,
+  data: FormData,
+) => Promise<T>;
+
+interface UseFormActionOptions<T extends FormActionState> {
   action: FormAction<T>;
   initialState: T;
   onSuccess?: (result: T) => void;
@@ -16,7 +21,7 @@ interface UseFormActionOptions<T> {
   successMessage?: string;
 }
 
-export function useFormAction<T extends { success?: boolean; message?: string }>({
+export function useFormAction<T extends FormActionState>({
   action,
   initialState,
   onSuccess,
@@ -25,7 +30,11 @@ export function useFormAction<T extends { success?: boolean; message?: string }>
 }: UseFormActionOptions<T>) {
   const { addToast } = useToast();
   const [isPending, startTransition] = useTransition();
-  const [state, formAction, pending] = useActionState(action, initialState);
+  const [state, formAction, pending] = useActionState<T, FormData>(
+    action as (state: Awaited<T>, payload: FormData) => Promise<T>,
+    initialState as Awaited<T>,
+  );
+  const lastHandledRef = useRef<T | null>(null);
 
   const execute = (data: FormData) => {
     startTransition(() => {
@@ -33,26 +42,33 @@ export function useFormAction<T extends { success?: boolean; message?: string }>
     });
   };
 
-  // Check if the action completed (not pending and has a result)
-  if (!isPending && state && typeof state === 'object' && 'success' in state) {
-    if (state.success) {
-      addToast('success', successMessage || state.message || 'Operación completada');
-      onSuccess?.(state);
-    } else if (state.message) {
-      addToast('error', state.message);
-      onError?.(state);
+  useEffect(() => {
+    if (pending || isPending || state === initialState || lastHandledRef.current === state) {
+      return;
     }
-  }
+    if (state && typeof state === 'object' && 'success' in state) {
+      lastHandledRef.current = state;
+      if (state.success) {
+        addToast('success', successMessage || state.message || 'Operación completada');
+        onSuccess?.(state);
+      } else if (state.message) {
+        addToast('error', state.message);
+        onError?.(state);
+      }
+    }
+  }, [state, pending, isPending, initialState, addToast, successMessage, onSuccess, onError]);
 
   return {
     state,
     execute,
     isPending: isPending || pending,
-    reset: () => formAction(initialState as any),
+    reset: () => {
+      lastHandledRef.current = null;
+    },
   };
 }
 
-export function ActionForm<T extends { success?: boolean; message?: string }>({
+export function ActionForm<T extends FormActionState>({
   action,
   initialState,
   children,
@@ -64,7 +80,7 @@ export function ActionForm<T extends { success?: boolean; message?: string }>({
   children: (props: { execute: (data: FormData) => void; isPending: boolean; state: T }) => React.ReactNode;
   className?: string;
 }) {
-  const { state, execute, isPending, reset } = useFormAction({
+  const { state, execute, isPending } = useFormAction({
     action,
     initialState,
     onSuccess,

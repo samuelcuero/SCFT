@@ -4,7 +4,6 @@ import { ActionForm } from './form-action';
 import { createMaintenancePlan, type ActionResult } from '@/app/actions';
 import { SubmitButton } from './submit-button';
 import type { Vehicle } from '@/lib/api';
-import { revalidatePath } from 'next/cache';
 
 interface Props {
   vehicles: Vehicle[];
@@ -18,7 +17,6 @@ export function CreateMaintenancePlanForm({ vehicles }: Props) {
       action={createMaintenancePlan}
       initialState={initialState}
       successMessage="Plan de mantenimiento creado"
-      onSuccess={() => revalidatePath('/maintenance')}
     >
       {({ execute, isPending, state }) => (
         <>

@@ -4,7 +4,6 @@ import { ActionForm } from './form-action';
 import { createExpense, type ActionResult } from '@/app/actions';
 import { SubmitButton } from './submit-button';
 import type { ExpenseCategory } from '@/lib/api';
-import { revalidatePath } from 'next/cache';
 
 interface Props {
   tripId: string;
@@ -19,7 +18,6 @@ export function CreateExpenseForm({ tripId, categories }: Props) {
       action={createExpense}
       initialState={initialState}
       successMessage="Gasto registrado"
-      onSuccess={() => revalidatePath(`/finance?tripId=${tripId}`)}
     >
       {({ execute, isPending, state }) => (
         <>

@@ -9,6 +9,12 @@ catch { /* The explicit missing-variable check below provides the actionable err
 const apiUrl = (process.env.SCTF_API_URL || 'http://localhost:4001/api/v1').replace(/\/$/, '');
 const webUrl = (process.env.SCTF_WEB_URL || 'http://localhost:3000').replace(/\/$/, '');
 
+// Optional HTTP Basic credentials (user:password) for a web deployment protected with Amplify password protection.
+const webBasicAuth = process.env.SCTF_WEB_BASIC_AUTH;
+const webInit: RequestInit | undefined = webBasicAuth
+  ? { headers: { Authorization: `Basic ${Buffer.from(webBasicAuth).toString('base64')}` } }
+  : undefined;
+
 async function expectHttp(url: string, init?: RequestInit) {
   const response = await fetch(url, { ...init, signal: AbortSignal.timeout(20_000) });
   if (!response.ok) throw new Error(`${url} returned HTTP ${response.status}`);
@@ -29,7 +35,7 @@ async function main() {
 
   await expectHttp(`${apiUrl}/health/ready`);
   await expectHttp(`${apiUrl}/vehicles`, { headers: { Authorization: `Bearer ${process.env.MANAGEMENT_API_KEY}` } });
-  for (const path of ['/', '/vehicles', '/drivers', '/trips', '/maintenance', '/finance']) await expectHttp(`${webUrl}${path}`);
+  for (const path of ['/', '/vehicles', '/drivers', '/trips', '/maintenance', '/finance']) await expectHttp(`${webUrl}${path}`, webInit);
 }
 
 main().catch((error: unknown) => {

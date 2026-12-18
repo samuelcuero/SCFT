@@ -78,11 +78,23 @@ Toda modificación post-cierre:
 
 ---
 
+### 5. Política de negocio del flete (Opción A)
+
+- `viajes.flete_bruto` representa el ingreso contractual pactado del viaje y **no** genera una fila automática en `ingresos` al crear el viaje.
+- La tabla `ingresos` registra movimientos adicionales (estadías, sobrecargos, otros).
+- En el cálculo de resumen financiero:
+  - `totalIngresos = fleteBase + SUM(ingresos WHERE estado = 'REGISTRADO')`
+  - `fleteBase = fleteBruto` salvo que ya exista un ingreso registrado con concepto `FLETE` por el mismo valor exacto (evita doble conteo).
+  - `margenNeto = totalIngresos - totalGastos`
+- El MVP asume modelo **principal** (el 100 % del flete es ingreso de la empresa y el pago al conductor/propietario es costo).
+
 ## Checklist de implementación
 
 - [x] Tabla `cierres_financieros` en migración BD (Fase 5, schema.md §3.3).
 - [x] Tabla `reaperturas_autorizadas` en migración BD (Fase 5, schema.md §3.3).
-- [x] Endpoints `POST /api/v1/viajes/{id}/cerrar-financieramente` y `POST /api/v1/viajes/{id}/reabrir-financieramente` documentados en `openapi.yaml`.
-- [x] Middleware de bloqueo en endpoints financieros si `cierre_financiero` not null (respuesta 409).
-- [x] Eventos `finanzas.cierre_financiero` y `finanzas.reapertura_autorizada` en `contratos-eventos.md`.
-- [x] Tests: CA-029 (cierre → TC-UNIT-023, TC-INT-029), CA-030 (recálculo post-modificación autorizada → TC-INT-030).
+- [x] Endpoints `POST /api/v1/finance/trips/:id/close` (upsert idempotente tras reapertura) y `POST /api/v1/finance/trips/:id/reopen` implementados en `FinanceController`/`FinanceService`.
+- [x] Bloqueo `409 Conflict` en `createExpense` y `createIncome` si `viaje.cierre_financiero` no es NULL.
+- [x] Política de flete Opción A (`fleteBruto` + ingresos extras sin doble conteo) en `getTripFinancials`.
+- [x] Pruebas unitarias en `finance.service.spec.ts` y de integración en `api.e2e-spec.ts`.
+- [ ] Matriz de doble aprobación por rol RBAC (Pendiente de Sprint 3–4: Auth/RBAC).
+- [ ] Publicación de eventos `finanzas.cierre_financiero` y `finanzas.reapertura_autorizada` (Pendiente de Sprint 3–4: bus de eventos).

@@ -126,8 +126,41 @@ export class OperationsService {
       if (viaje.estado !== 'EN_CURSO') throw new ConflictException(`El viaje está ${viaje.estado}`);
       if (viaje.kmInicial === null) throw new ConflictException('El viaje no tiene kilometraje inicial');
       if (kmFinal < Number(viaje.kmInicial)) throw new ConflictException('kmFinal no puede ser menor que kmInicial');
-      await tx.viaje.update({ where: { id }, data: { estado: 'FINALIZADO', fechaFinReal: new Date(), kmFinal } });
-      await tx.vehiculo.update({ where: { id: viaje.vehiculoId }, data: { estado: 'DISPONIBLE' } });
+
+      const vehiculo = await tx.vehiculo.findUnique({ where: { id: viaje.vehiculoId } });
+      if (!vehiculo) throw new NotFoundException(`Vehículo ${viaje.vehiculoId} no encontrado`);
+
+      const currentOdometer = Number(vehiculo.odometroActualKm);
+      if (kmFinal < currentOdometer) {
+        throw new ConflictException('kmFinal no puede ser menor que el odómetro actual del vehículo');
+      }
+
+      const finishedAt = new Date();
+      await tx.viaje.update({ where: { id }, data: { estado: 'FINALIZADO', fechaFinReal: finishedAt, kmFinal } });
+      await tx.vehiculo.update({
+        where: { id: viaje.vehiculoId },
+        data: {
+          estado: 'DISPONIBLE',
+          ...(kmFinal > currentOdometer ? { odometroActualKm: kmFinal, actualizadoEn: finishedAt } : {}),
+        },
+      });
+      await tx.kilometrajeFuente.upsert({
+        where: {
+          vehiculoId_fuente_timestampFuente: {
+            vehiculoId: viaje.vehiculoId,
+            fuente: 'ODOMETRO',
+            timestampFuente: finishedAt,
+          },
+        },
+        update: { valorKm: kmFinal, prioridad: 10 },
+        create: {
+          vehiculoId: viaje.vehiculoId,
+          fuente: 'ODOMETRO',
+          valorKm: kmFinal,
+          timestampFuente: finishedAt,
+          prioridad: 10,
+        },
+      });
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
     return this.findOne(id);
   }

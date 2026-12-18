@@ -1,0 +1,75 @@
+name: sctf-demo
+
+services:
+  postgres:
+    image: timescale/timescaledb:latest-pg15
+    container_name: sctf-demo-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run scripts/demo-prepare.sh first}
+      POSTGRES_DB: sctf
+    volumes:
+      - demo_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d sctf"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  api:
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/Dockerfile.demo
+      target: api
+    container_name: sctf-demo-api
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432/sctf?schema=public
+      MANAGEMENT_API_KEY: ${MANAGEMENT_API_KEY:?Run scripts/demo-prepare.sh first}
+      LOCAL_ACTOR_EMAIL: admin@sctf.local
+      PORT: 4001
+      CORS_ORIGINS: ${DEMO_WEB_ORIGIN:?Run scripts/demo-prepare.sh first},http://localhost:3000
+      PUBLIC_API_URL: ${DEMO_API_ORIGIN:?Run scripts/demo-prepare.sh first}
+      TELEMETRY_INTERVAL_SECONDS: 30
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "0.0.0.0:4001:4001"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4001/api/v1/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+      start_period: 20s
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/Dockerfile.demo
+      target: web
+      args:
+        NEXT_PUBLIC_MAPBOX_TOKEN: ${NEXT_PUBLIC_MAPBOX_TOKEN:-}
+    container_name: sctf-demo-web
+    environment:
+      NODE_ENV: production
+      SCTF_API_URL: http://api:4001/api/v1
+      MANAGEMENT_API_KEY: ${MANAGEMENT_API_KEY:?Run scripts/demo-prepare.sh first}
+      ALLOW_TEMP_MANAGEMENT_AUTH: "true"
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "0.0.0.0:3000:3000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    restart: unless-stopped
+
+volumes:
+  demo_pgdata:

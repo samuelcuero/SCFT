@@ -1,0 +1,24 @@
+# SCTF API image for the AWS test environment (EC2, linux/arm64 or amd64).
+# Build context: repository root. Installs only the API and its workspace dependencies.
+FROM node:22-bookworm-slim
+
+ENV CI=1
+WORKDIR /workspace
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates openssl \
+    && rm -rf /var/lib/apt/lists/* \
+    && npm install -g pnpm@9.0.0
+
+COPY . .
+
+RUN pnpm install --frozen-lockfile --filter "@sctf/api..." \
+    && DATABASE_URL=postgresql://postgres:build@localhost:5432/sctf?schema=public pnpm --filter @sctf/database db:generate \
+    && pnpm --filter @sctf/database build \
+    && pnpm --filter @sctf/api build
+
+ENV NODE_ENV=production
+EXPOSE 4001
+
+# Migrations are idempotent (checksummed); the seed only upserts, so SEED_ON_START can stay enabled for a test environment.
+CMD ["sh", "-c", "pnpm --filter @sctf/database db:migrate && if [ \"$SEED_ON_START\" = \"true\" ]; then pnpm --filter @sctf/database db:seed; fi && exec pnpm --filter @sctf/api start:prod"]

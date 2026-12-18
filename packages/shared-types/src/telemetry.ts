@@ -22,3 +22,28 @@ export interface LatestPositionDto {
   rumbo?: number;
   nivelBateria?: number;
 }
+
+export interface LatestTelemetry {
+  vehiculoId: string;
+  dispositivoId: string;
+  lat: number;
+  lng: number;
+  precisionM: number;
+  tDispositivo: string;
+  tRecepcion: string;
+  freshness: 'CURRENT' | 'STALE' | 'OFFLINE';
+  velocidadKmh?: number;
+  nivelBateria?: number;
+}
+
+export interface Readiness {
+  status: 'ok';
+  database: 'connected';
+  migrations: 'current';
+  migrationIssues: string[];
+  expectedMigrations: number;
+  appliedMigrations: number;
+  redis: 'not_configured';
+  timestamp: string;
+  uptime: number;
+}

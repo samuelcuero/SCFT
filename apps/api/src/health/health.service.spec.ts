@@ -9,7 +9,7 @@ describe('HealthService', () => {
   let prismaService: PrismaService;
 
   beforeEach(async () => {
-    const expected = await loadMigrations(resolve(process.cwd(), '../../packages/database/migrations'));
+    const expected = await loadMigrations(resolve(__dirname, '../../../../packages/database/migrations'));
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         HealthService,
@@ -66,7 +66,7 @@ describe('HealthService', () => {
     });
 
     it('rejects a checksum mismatch', async () => {
-      const expected = await loadMigrations(resolve(process.cwd(), '../../packages/database/migrations'));
+      const expected = await loadMigrations(resolve(__dirname, '../../../../packages/database/migrations'));
       prismaService.client.$queryRaw = jest.fn()
         .mockResolvedValueOnce([{ name: 'sctf_schema_migrations' }])
         .mockResolvedValueOnce(expected.map(({ version, filename, checksum }, index) => ({ version, filename, checksum: index === 0 ? 'changed' : checksum })));

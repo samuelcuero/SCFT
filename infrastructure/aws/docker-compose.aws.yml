@@ -1,0 +1,71 @@
+name: sctf-aws
+
+# AWS test environment: Caddy (HTTPS) -> NestJS API -> TimescaleDB. Only ports 80/443 are published.
+# Run through scripts/aws/aws-deploy-api.sh, or manually:
+#   docker compose --env-file .env.aws -f infrastructure/aws/docker-compose.aws.yml up -d --build --wait
+
+services:
+  postgres:
+    image: ${TIMESCALE_IMAGE:-timescale/timescaledb:2.28.3-pg15}
+    container_name: sctf-aws-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run scripts/aws/aws-prepare-env.sh first}
+      POSTGRES_DB: sctf
+    volumes:
+      - aws_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d sctf"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  api:
+    build:
+      context: ../..
+      dockerfile: infrastructure/aws/Dockerfile.api
+    container_name: sctf-aws-api
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432/sctf?schema=public
+      MANAGEMENT_API_KEY: ${MANAGEMENT_API_KEY:?Run scripts/aws/aws-prepare-env.sh first}
+      LOCAL_ACTOR_EMAIL: admin@sctf.local
+      PORT: 4001
+      CORS_ORIGINS: ${WEB_ORIGIN:?Run scripts/aws/aws-prepare-env.sh first}
+      PUBLIC_API_URL: https://${API_DOMAIN:?Run scripts/aws/aws-prepare-env.sh first}/api/v1
+      TELEMETRY_INTERVAL_SECONDS: 30
+      SEED_ON_START: ${SEED_ON_START:-true}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4001/api/v1/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 36
+      start_period: 30s
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: sctf-aws-caddy
+    environment:
+      API_DOMAIN: ${API_DOMAIN:?Run scripts/aws/aws-prepare-env.sh first}
+      ACME_EMAIL: ${ACME_EMAIL:?Run scripts/aws/aws-prepare-env.sh first}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  aws_pgdata:
+  caddy_data:
+  caddy_config:

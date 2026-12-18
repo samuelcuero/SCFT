@@ -3,7 +3,6 @@
 import { ActionForm } from './form-action';
 import { createIncome, type ActionResult } from '@/app/actions';
 import { SubmitButton } from './submit-button';
-import { revalidatePath } from 'next/cache';
 
 interface Props {
   tripId: string;
@@ -17,7 +16,6 @@ export function CreateIncomeForm({ tripId }: Props) {
       action={createIncome}
       initialState={initialState}
       successMessage="Ingreso registrado"
-      onSuccess={() => revalidatePath(`/finance?tripId=${tripId}`)}
     >
       {({ execute, isPending, state }) => (
         <>

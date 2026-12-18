@@ -3,8 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
-  Activity, Bell, Banknote, ChevronDown, LayoutDashboard,
-  Route, Search, Settings2, Truck, Users, Wrench,
+  Banknote, LayoutDashboard, Route, Truck, Users, Wrench,
 } from 'lucide-react';
 
 const navigation = [
@@ -14,7 +13,6 @@ const navigation = [
   { href: '/maintenance', label: 'Mantenimiento', icon: Wrench },
   { href: '/finance', label: 'Finanzas', icon: Banknote },
   { href: '/drivers', label: 'Conductores', icon: Users },
-  { href: '/settings', label: 'Configuración', icon: Settings2 },
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -41,18 +39,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="app-main">
       <header className="app-topbar">
         <div className="mobile-brand"><span className="brand-mark">S</span><strong>SCTF</strong></div>
-        <label className="global-search"><Search size={17} /><input aria-label="Buscar" placeholder="Buscar por placa, conductor, alerta…" readOnly /><kbd>⌘ K</kbd></label>
-        <div className="topbar-tools">
-          <button className="country-button" type="button"><span className="colombia-flag" aria-hidden="true" />Colombia<ChevronDown size={14} /></button>
-          <button className="icon-button notification-button" type="button" aria-label="Notificaciones"><Bell size={19} /><i /></button>
-          <span className="topbar-divider" />
-          <div className="profile-block"><span className="profile-avatar">CM</span><span><strong>Carlos Montoya</strong><small>Supervisión de Operaciones</small></span></div>
-        </div>
       </header>
       <main id="main-content" className="app-content">{children}</main>
-      <footer className="app-statusbar"><span><i className="status-dot" /> Estado del sistema</span><span className="status-latency">Consulte la conexión y métricas en Dashboard</span><span className="status-updated"><Activity size={14} /> Vista visual</span></footer>
       <div className="mobile-nav" aria-label="Navegación móvil">
-        {[navigation[0], navigation[1], navigation[2], navigation[3], navigation[4], navigation[6]].map(({ href, label, icon: Icon }) => {
+        {[navigation[0], navigation[1], navigation[2], navigation[3], navigation[4], navigation[5]].map(({ href, label, icon: Icon }) => {
           const active = href === '/' ? pathname === '/' : pathname.startsWith(href);
           return <Link key={href} href={href} aria-current={active ? 'page' : undefined} className={active ? 'is-active' : ''}><Icon size={18} /><span>{label === 'Mantenimiento' ? 'Taller' : label}</span></Link>;
         })}

@@ -129,12 +129,12 @@ export function FinanceContent({ tripId, trips, categories, summary }: Props) {
       {summary ? (
         <>
           <section className="mb-6 grid gap-px overflow-hidden rounded-lg border bg-slate-300 md:grid-cols-4">
-            {[
+            {([
               ['Ingresos', summary.totalIngresos, Banknote],
               ['Gastos', summary.totalGastos, CreditCard],
               ['Margen', summary.margenNeto, Banknote],
               ['Margen %', `${summary.margenPct.toFixed(1)}%`, Banknote],
-            ].map(([label, value, Icon]) => (
+            ] as const).map(([label, value, Icon]) => (
               <article key={label} className="bg-white p-5">
                 <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">
                   <Icon className="h-3.5 w-3.5 text-cyan-700" />

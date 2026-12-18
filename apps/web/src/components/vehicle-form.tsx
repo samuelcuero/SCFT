@@ -3,7 +3,6 @@
 import { ActionForm } from './form-action';
 import { createVehicle, type ActionResult } from '@/app/actions';
 import { SubmitButton } from './submit-button';
-import { revalidatePath } from 'next/cache';
 
 const initialState: ActionResult = { success: false, message: '' };
 
@@ -13,7 +12,6 @@ export function CreateVehicleForm() {
       action={createVehicle}
       initialState={initialState}
       successMessage="Vehículo registrado correctamente"
-      onSuccess={() => revalidatePath('/vehicles')}
     >
       {({ execute, isPending, state }) => (
         <>
