@@ -10,7 +10,8 @@
     "test": "turbo run test",
     "dev:setup": "turbo run dev:setup --filter=@sctf/database",
     "dev:check": "turbo run dev:check --filter=@sctf/database",
-    "smoke": "pnpm --filter @sctf/database smoke"
+    "smoke": "pnpm --filter @sctf/database smoke",
+    "check:secrets": "bash scripts/check-secrets.sh"
   },
   "devDependencies": {
     "turbo": "^2.0.0",

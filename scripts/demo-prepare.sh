@@ -46,7 +46,7 @@ done
 
 android_sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
 if [[ -z "$android_sdk" ]]; then
-  for candidate in /home/samuelcuero/.local/android-sdk /opt/android-sdk "$HOME/Android/Sdk"; do
+  for candidate in "$HOME/.local/android-sdk" /opt/android-sdk "$HOME/Android/Sdk"; do
     if [[ -x "$candidate/platform-tools/adb" ]]; then
       android_sdk="$candidate"
       break
@@ -58,8 +58,8 @@ if [[ -z "$android_sdk" || ! -x "$android_sdk/platform-tools/adb" ]]; then
   exit 1
 fi
 if [[ -z "${JAVA_HOME:-}" ]]; then
-  if [[ -x /home/samuelcuero/.local/jdk-17/bin/java ]]; then
-    export JAVA_HOME=/home/samuelcuero/.local/jdk-17
+  if [[ -x "$HOME/.local/jdk-17/bin/java" ]]; then
+    export JAVA_HOME="$HOME/.local/jdk-17"
   else
     echo "Defina JAVA_HOME con JDK 17 antes de compilar el APK." >&2
     exit 1

@@ -126,7 +126,7 @@ recompilar el APK.
 pnpm install --frozen-lockfile
 cd apps/mobile/android
 # Ajuste esta ruta a la instalación local del SDK.
-ANDROID_HOME=/home/samuelcuero/.local/android-sdk ./gradlew assembleRelease --console=plain
+ANDROID_HOME="$HOME/Android/Sdk" ./gradlew assembleRelease --console=plain
 adb install -r app/build/outputs/apk/release/app-release.apk
 adb logcat '*:E'
 ```
