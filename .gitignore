@@ -1,14 +1,44 @@
+# Dependencies & build outputs
 node_modules/
 dist/
 .next/
 .next-dev/
 .turbo/
-.env
-.env.local
-.env.demo
-.DS_Store
 coverage/
 *.tsbuildinfo
-artifacts/demo/
-.env.aws
-apps/web/.env.production
+
+# Environment variables & secrets (allow only *.example templates)
+.env
+.env.*
+!.env.example
+!.env.*.example
+**/.env
+**/.env.*
+!**/.env.example
+!**/.env.*.example
+
+# Keys, certificates & database dumps
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+!apps/mobile/android/app/debug.keystore
+*.dump
+*.sql.gz
+*.bak
+
+# Local cloud, AI tooling & build artifacts
+.aws/
+.codex/
+.agents/
+docs/.agents/
+/AGENTS.md
+skills-lock.json
+docs/skills-lock.json
+artifacts/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
